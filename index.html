@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TOPP Zone Viewer — Fluitec</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@300;400;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{--blue:#234083;--blue-mid:#345e9e;--green:#6dbe4b;--bg:#f0f2f7;--surface:#fff;--surface2:#f7f8fc;--border:#dce1ee;--text:#1a2340;--text-2:#5a6580;}
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Titillium Web',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+  header{background:var(--blue);padding:0 40px;display:flex;align-items:center;justify-content:space-between;height:60px;box-shadow:0 2px 12px rgba(35,64,131,.2);}
+  .logo{display:flex;align-items:center;gap:10px;}
+  .header-sub{font-size:12px;color:rgba(255,255,255,.6);letter-spacing:1.5px;text-transform:uppercase;}
+  main{max-width:1400px;margin:0 auto;padding:32px 28px 80px;}
+  .drop-zone{border:2px dashed var(--border);border-radius:12px;background:var(--surface);padding:44px 40px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;}
+  .drop-zone:hover,.drop-zone.dragover{border-color:var(--blue-mid);background:#f4f6fd;}
+  .drop-icon{width:48px;height:48px;margin:0 auto 14px;background:var(--blue);border-radius:50%;display:flex;align-items:center;justify-content:center;}
+  .drop-icon svg{width:22px;height:22px;fill:#fff;}
+  .drop-title{font-size:17px;font-weight:700;color:var(--blue);margin-bottom:5px;}
+  .drop-sub{font-size:12px;color:var(--text-2);}
+  #file-input{display:none;}
+  .pdf-controls{display:none;margin-top:14px;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:12px 16px;}
+  .pdf-controls.show{display:flex;align-items:center;gap:14px;}
+  .pdf-controls label{font-size:12px;font-weight:600;}
+  .pdf-thumb-strip{display:flex;gap:8px;overflow-x:auto;}
+  .pdf-thumb{flex-shrink:0;width:64px;height:48px;border-radius:4px;border:2px solid var(--border);cursor:pointer;object-fit:cover;transition:border-color .15s;}
+  .pdf-thumb.selected{border-color:var(--blue);}
+  .analyze-btn{display:none;margin-top:18px;padding:13px 38px;background:var(--green);color:#fff;font-family:'Titillium Web',sans-serif;font-size:14px;font-weight:700;letter-spacing:.8px;border:none;border-radius:8px;cursor:pointer;transition:background .15s,transform .1s;}
+  .analyze-btn.show{display:inline-block;}
+  .analyze-btn:hover{background:#4a9232;transform:translateY(-1px);}
+  .analyze-btn:disabled{background:#aaa;cursor:not-allowed;transform:none;}
+  .progress-bar-wrap{display:none;margin-top:14px;background:var(--border);border-radius:99px;height:5px;overflow:hidden;}
+  .progress-bar-wrap.show{display:block;}
+  .progress-bar{height:100%;background:var(--green);border-radius:99px;width:0%;transition:width .3s;}
+  .progress-label{font-size:11px;color:var(--text-2);margin-top:5px;font-family:'DM Mono',monospace;}
+  #results-section{display:none;}
+  #results-section.show{display:block;}
+  .results-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px;padding-bottom:14px;border-bottom:2px solid var(--border);}
+  .results-title{font-size:20px;font-weight:700;color:var(--blue);}
+  .results-meta{font-size:12px;color:var(--text-2);font-family:'DM Mono',monospace;}
+  .tube-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;}
+  .tube-card{background:var(--surface);border:1.5px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;transition:transform .15s,box-shadow .15s;}
+  .tube-card:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(35,64,131,.12);}
+  .tube-card.selected{border-color:var(--blue);box-shadow:0 0 0 3px rgba(35,64,131,.15);}
+  .tube-img-wrap{position:relative;background:#e8ecf4;}
+  .tube-img-wrap canvas{display:block;width:100%;height:auto;}
+  .tube-overlay{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
+  .tube-label{padding:6px 10px;font-size:10px;font-weight:700;color:var(--blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--border);}
+  .tube-label[contenteditable]{cursor:text;outline:none;white-space:nowrap;}
+  .tube-label[contenteditable]:hover{background:var(--surface2);}
+  .tube-label[contenteditable]:focus{background:#eef2fb;overflow:visible;}
+  .detail-panel{display:none;margin-top:28px;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;overflow:hidden;}
+  .detail-panel.show{display:grid;grid-template-columns:auto 1fr;}
+  .detail-img-wrap{position:relative;background:#1a2340;padding:20px;display:flex;align-items:flex-start;justify-content:center;min-width:160px;}
+  .detail-info{padding:24px 28px;}
+  .detail-title{font-size:18px;font-weight:700;color:var(--blue);margin-bottom:14px;}
+  .detail-note{font-size:11px;color:var(--text-2);line-height:1.6;margin-top:16px;padding:10px 14px;background:var(--surface2);border-radius:8px;}
+  .view-tabs{display:flex;gap:8px;margin-bottom:20px;align-items:center;flex-wrap:wrap;}
+  .vtab{padding:8px 20px;font-family:'Titillium Web',sans-serif;font-size:12px;font-weight:700;letter-spacing:.5px;border:1.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text-2);cursor:pointer;transition:all .15s;}
+  .vtab:hover{border-color:var(--blue-mid);color:var(--blue);}
+  .vtab.active{background:var(--blue);border-color:var(--blue);color:#fff;}
+  /* Samples dropdown */
+  .samples-dropdown{position:relative;}
+  .samples-dropdown-btn{padding:8px 20px;font-family:'Titillium Web',sans-serif;font-size:12px;font-weight:700;letter-spacing:.5px;border:1.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text-2);cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px;}
+  .samples-dropdown-btn:hover,.samples-dropdown-btn.open{border-color:var(--blue-mid);color:var(--blue);}
+  .samples-dropdown-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;}
+  .samples-dropdown-menu{display:none;position:absolute;top:calc(100% + 4px);left:0;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;box-shadow:0 4px 20px rgba(35,64,131,.15);z-index:200;min-width:180px;overflow:hidden;}
+  .samples-dropdown-menu.open{display:block;}
+  .samples-dropdown-item{padding:9px 16px;font-family:'Titillium Web',sans-serif;font-size:12px;font-weight:600;color:var(--text-2);cursor:pointer;transition:background .1s;}
+  .samples-dropdown-item:hover{background:var(--surface2);color:var(--blue);}
+  .samples-dropdown-item.active{background:var(--blue);color:#fff;}
+  .compare-row{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:14px;padding:10px 16px;background:var(--surface);border:1.5px solid var(--border);border-radius:10px;margin-bottom:8px;transition:box-shadow .15s;}
+  .compare-inner{display:grid;grid-template-columns:116px 180px 1fr;align-items:center;gap:12px;}
+  .compare-row:hover{box-shadow:0 4px 16px rgba(35,64,131,.10);}
+  .compare-rank{font-size:11px;font-weight:700;color:var(--text-2);font-family:'DM Mono',monospace;text-align:center;}
+  .compare-swatches{display:flex;align-items:center;gap:10px;}
+  .compare-swatch{width:36px;height:36px;border-radius:6px;border:1.5px solid rgba(0,0,0,.12);flex-shrink:0;}
+  .compare-arrow{font-size:16px;color:var(--text-2);}
+  .compare-info{display:flex;flex-direction:column;gap:2px;overflow:hidden;}
+  .compare-label{font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .compare-rgb{font-size:10px;font-family:'DM Mono',monospace;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .compare-diff{font-size:13px;font-weight:700;font-family:'DM Mono',monospace;}
+  .diff-bar-wrap{height:6px;background:var(--border);border-radius:99px;overflow:hidden;}
+  .diff-bar{height:100%;border-radius:99px;background:var(--blue);}
+  /* Split modal */
+  .split-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;display:flex;align-items:center;justify-content:center;}
+  .split-modal{background:var(--surface);border-radius:14px;padding:24px;max-width:90vw;max-height:90vh;display:flex;flex-direction:column;gap:16px;box-shadow:0 8px 40px rgba(0,0,0,.3);}
+  .split-modal-title{font-size:16px;font-weight:700;color:var(--blue);}
+  .split-modal-hint{font-size:11px;color:var(--text-2);}
+  .split-canvas-wrap{position:relative;overflow:hidden;cursor:col-resize;flex-shrink:0;}
+  .split-canvas-wrap canvas{display:block;max-height:60vh;width:auto;}
+  .split-line{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,20,147,0.9);pointer-events:none;transform:translateX(-1px);}
+  .split-modal-btns{display:flex;gap:10px;justify-content:flex-end;}
+  .split-modal-btns button{padding:9px 22px;font-family:'Titillium Web',sans-serif;font-size:13px;font-weight:700;border:none;border-radius:7px;cursor:pointer;}
+  .btn-do-split{background:var(--green);color:#fff;}
+  .btn-do-split:hover{background:#4a9232;}
+  .btn-cancel-split{background:var(--surface2);color:var(--text-2);border:1.5px solid var(--border) !important;}
+  .btn-cancel-split:hover{background:var(--border);}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><img src="data:image/png;base64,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" style="height:36px;width:auto;display:block;" alt="Fluitec"></div>
+  <span class="header-sub">TOPP Zone Viewer</span>
+</header>
+<main>
+  <div style="margin-bottom:28px">
+    <div class="drop-zone" id="drop-zone">
+      <div class="drop-icon"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></div>
+      <div class="drop-title">Drop batch photo or PDF</div>
+      <div class="drop-sub">Automatically finds each tube image, then highlights the glass border in pink</div>
+      <input type="file" id="file-input" accept="image/*,.pdf">
+    </div>
+    <div class="pdf-controls" id="pdf-controls">
+      <label>Page:</label>
+      <div class="pdf-thumb-strip" id="pdf-thumb-strip"></div>
+    </div>
+    <button class="analyze-btn" id="analyze-btn">Detect Tubes</button>
+    <button class="analyze-btn" id="simulate-btn" style="display:none;background:var(--blue);margin-left:10px;">Run Simulation</button>
+    <div class="progress-bar-wrap" id="progress-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+    <div class="progress-label" id="progress-label"></div>
+  </div>
+  <div id="results-section">
+    <div class="results-header">
+      <div class="results-title" id="results-title">Tube Crops</div>
+      <div class="results-meta" id="results-meta"></div>
+    </div>
+    <div id="adjust-hint" style="display:none;font-size:11px;color:var(--text-2);background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 14px;margin-bottom:16px;line-height:1.5;">
+      Drag the <strong style="color:#ff1493;">pink edges</strong> to adjust each highlight, then click <strong>Run Simulation</strong>.
+    </div>
+
+    <!-- View tabs — hidden until simulation runs -->
+    <div class="view-tabs" id="view-tabs" style="display:none">
+      <button class="vtab active" data-tab="glassware">Glassware</button>
+
+      <!-- Samples dropdown -->
+      <div class="samples-dropdown" id="samples-dropdown">
+        <button class="samples-dropdown-btn" id="samples-dropdown-btn">
+          Samples ▾
+        </button>
+        <div class="samples-dropdown-menu" id="samples-dropdown-menu">
+          <div class="samples-dropdown-item" data-tab="glass">Glass Sampling</div>
+          <div class="samples-dropdown-item" data-tab="background">Background Sampling</div>
+          <div class="samples-dropdown-item" data-tab="tape">Tape Sampling</div>
+          <div class="samples-dropdown-item" data-tab="neartape">Adjacent Glass</div>
+          <div class="samples-dropdown-item" data-tab="outertape">Outer Tape</div>
+        </div>
+      </div>
+
+      <button class="vtab" data-tab="compare">Color Comparison</button>
+      <button class="vtab" data-tab="opacity">Opacity Comparison</button>
+      <button class="vtab" data-tab="allresults">All Results</button>
+      <button class="vtab" data-tab="info">ⓘ Info</button>
+    </div>
+
+    <!-- Adjust grid shown before simulation -->
+    <div id="view-adjust"><div class="tube-grid" id="adjust-grid"></div></div>
+
+    <!-- Result views shown after simulation -->
+    <div id="view-glassware" style="display:none"><div class="tube-grid" id="glassware-grid"></div></div>
+    <div id="view-glass" style="display:none"><div class="tube-grid" id="tube-grid"></div></div>
+    <div id="view-background" style="display:none"><div class="tube-grid" id="bg-grid"></div></div>
+    <div id="view-tape" style="display:none"><div class="tube-grid" id="tape-grid"></div></div>
+    <div id="view-neartape" style="display:none"><div class="tube-grid" id="neartape-grid"></div></div>
+    <div id="view-outertape" style="display:none"><div class="tube-grid" id="outertape-grid"></div></div>
+    <div id="view-compare" style="display:none"><div id="compare-grid"></div></div>
+    <div id="view-opacity" style="display:none"><div id="opacity-grid"></div></div>
+    <div id="view-allresults" style="display:none"><div id="allresults-grid"></div></div>
+
+    <div id="view-info" style="display:none">
+      <div style="max-width:780px;margin:0 auto;padding:8px 0 40px;font-family:'DM Sans',sans-serif;color:var(--text);line-height:1.6;">
+
+        <h2 style="font-size:18px;font-weight:700;margin:0 0 20px;">Scoring Formulas &amp; Methodology</h2>
+
+        <!-- SECTION: Shared building block -->
+        <div style="margin-bottom:28px;">
+          <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-2);margin-bottom:10px;">Shared Building Block</div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">colorDist(A, B)</div>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">√( (R₁−R₂)² + (G₁−G₂)² + (B₁−B₂)² )</code>
+            <div style="font-size:12px;color:var(--text-2);">Euclidean distance in RGB space between two color samples. Used as the base measure of how different two regions look. Not perceptually uniform but consistent and fast.</div>
+          </div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">maxDynamic</div>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">colorDist(background, outerTape)</code>
+            <div style="font-size:12px;color:var(--text-2);">The full contrast range of the image — from the lightbox background to the darkest point of the black reference strip outside the glass. All scores are normalised against this value so lighting variation between photos cancels out.</div>
+          </div>
+        </div>
+
+        <!-- SECTION: Color Score -->
+        <div style="margin-bottom:28px;">
+          <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-2);margin-bottom:10px;">Color Score</div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Raw Color Score</div>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">min(100,  colorDist(glass, background) / maxDynamic × 100)</code>
+            <div style="font-size:12px;color:var(--text-2);">How far the glass colour has shifted from the clean background, normalised to 0–100. A clean clear tube scores near 0. A heavily varnished tube scores high. The glass sample is the median of 100 random pixels inside the glass walls, excluding the tape strip rows.</div>
+          </div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Yellowness Penalty</div>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:4px;">rawYellowness = (R + G − 2B) / (R + G + B)</code><br>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:4px;">if rawYellowness &lt; 0.15 → penalty = 0</code><br>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">penalty = ((rawYellowness − 0.15) / 0.85) × 84 × (1 − colorScore/100)²</code>
+            <div style="font-size:12px;color:var(--text-2);">Adds a score increase when the glass has a genuine yellow tint, catching lightly-coloured varnish that the raw distance metric can miss. A deadband of 0.15 ignores subtle warm casts — only clearly yellow glass triggers the penalty. Above the deadband the yellowness is remapped 0→1 so the full penalty range is always available. The (1 − score)² falloff means the penalty is strongest on low-scoring tubes and tapers off on already-high scores.</div>
+          </div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Hotspot Penalty</div>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:4px;">chromaDist(A,B) = √(Δ(r/sum)² + Δ(g/sum)² + Δ(b/sum)²) × 100</code><br>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:4px;">top10chromaMean = mean chromaDist of 10 most-shifted glass pixels</code><br>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:4px;">gap = top10chromaMean − medianChromaDist</code><br>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">penalty = min(20, (gap / 82) × 100 × (1 − colorScore/100)⁶ × 2.5)</code>
+            <div style="font-size:12px;color:var(--text-2);">Catches localised stains — a coloured patch in an otherwise clean tube. Uses chromaticity distance (normalised RGB ratios) instead of raw RGB distance, so it responds to hue shifts rather than brightness changes. A dark yellow stain on a light yellow tube won't trigger this; a yellow stain on a clear tube will. The gap between the top-10 mean and the overall median is what distinguishes a localised stain from uniform discolouration. The (1 − score)⁶ falloff makes this very concentrated at low base scores.</div>
+          </div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Color Score Rescaling</div>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">0–10 → 0–25 · 10–20 → 25–50 · 20–30 → 50–75 · 30–100 → 75–100</code>
+            <div style="font-size:12px;color:var(--text-2);">Piecewise linear stretch that maps the raw band boundaries (10 / 20 / 30) to the display boundaries (25 / 50 / 75). This ensures the band labels reflect the intended severity thresholds regardless of where the raw scores cluster.</div>
+          </div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Final Color Score Pipeline</div>
+            <div style="font-size:12px;color:var(--text-2);display:flex;flex-direction:column;gap:4px;">
+              <div>1. rawColor = colorDist(glass, bg) / maxDynamic × 100</div>
+              <div>2. + yellownessPenalty(glass RGB, rawColor)</div>
+              <div>3. + hotspotPenalty(all glass samples, bg, maxDynamic, step2)</div>
+              <div>4. colorRescale(step3)  →  final displayed score</div>
+            </div>
+            <div style="margin-top:8px;font-size:11px;font-weight:700;color:var(--text-2);">Bands: Good 0–25 · Moderate 26–50 · Poor 51–75 · Extremely Poor 76–100</div>
+          </div>
+        </div>
+
+        <!-- SECTION: Opacity Score -->
+        <div style="margin-bottom:28px;">
+          <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-2);margin-bottom:10px;">Opacity Score</div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Raw Opacity Score</div>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">min(100,  (1 − colorDist(adjacentGlass, innerTape) / maxDynamic) × 100)</code>
+            <div style="font-size:12px;color:var(--text-2);">Measures how much the black reference tape looks different when viewed through the glass versus alongside it. If the glass is clear, the tape appears similarly dark through it (small distance between adjacent glass and inner tape → high score after inversion). If the glass has an opaque deposit, the tape's appearance through the glass is obscured (large distance → lower score after inversion). Both the adjacent glass and inner tape are sampled from the same horizontal region — inside the glass walls inset by 10% + 5px per side — so they're directly comparable.</div>
+          </div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">x⁴ Curve (opacityTransform)</div>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">opacityTransform(x) = min(100,  0.000001 × x⁴)</code>
+            <div style="font-size:12px;color:var(--text-2);">Applied to the raw opacity score before rescaling. The x⁴ curve heavily compresses the low end — a raw score of 50 becomes only 6.25 — so only tubes with a clearly opaque deposit register a meaningful opacity score. This prevents minor optical variations in clear glass from producing false positives.</div>
+          </div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Opacity Score Rescaling</div>
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">0–10 → 0–25 · 10–25 → 25–50 · 25–50 → 50–75 · 50–100 → 75–100</code>
+            <div style="font-size:12px;color:var(--text-2);">Piecewise linear stretch mapping raw band edges (10 / 25 / 50) to display boundaries (25 / 50 / 75).</div>
+          </div>
+
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Final Opacity Score Pipeline</div>
+            <div style="font-size:12px;color:var(--text-2);display:flex;flex-direction:column;gap:4px;">
+              <div>1. rawOpacity = (1 − colorDist(adjacentGlass, innerTape) / maxDynamic) × 100</div>
+              <div>2. opacityTransform(rawOpacity)  →  x⁴ curve</div>
+              <div>3. opacityRescale(step2)  →  final displayed score</div>
+            </div>
+            <div style="margin-top:8px;font-size:11px;font-weight:700;color:var(--text-2);">Bands: Good 0–25 · Moderate 26–50 · Poor 51–75 · Extremely Poor 76–100</div>
+          </div>
+        </div>
+
+        <!-- SECTION: Combined Score -->
+        <div style="margin-bottom:28px;">
+          <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-2);margin-bottom:10px;">Combined Score</div>
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;">
+            <code style="font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:8px;">combined = 0.6 × colorScore + 0.4 × opacityScore</code>
+            <div style="font-size:12px;color:var(--text-2);">A weighted average of the final rescaled color and opacity scores. Color is weighted at 60% and opacity at 40%, reflecting that colour change is the primary indicator of varnish deposit severity in the TOPP test. Both inputs are already on the 0–100 scale so the combined score sits on the same scale with the same band boundaries.</div>
+            <div style="margin-top:8px;font-size:11px;font-weight:700;color:var(--text-2);">Bands: Good 0–25 · Moderate 26–50 · Poor 51–75 · Extremely Poor 76–100</div>
+          </div>
+        </div>
+
+        <!-- SECTION: Sampling regions -->
+        <div>
+          <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-2);margin-bottom:10px;">Sampling Regions</div>
+          <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;">
+            <div style="display:grid;grid-template-columns:120px 1fr;gap:6px 16px;font-size:12px;">
+              <div style="font-weight:700;">Glass</div><div style="color:var(--text-2);">100 random pixels inside the glass walls, within the pink border zone, tape rows excluded. Median RGB taken.</div>
+              <div style="font-weight:700;">Background</div><div style="color:var(--text-2);">100 random pixels outside the glass walls, same vertical range. Median RGB.</div>
+              <div style="font-weight:700;">Inner Tape</div><div style="color:var(--text-2);">50 random pixels inside the glass walls, within the tape strip rows only, inset 10% + 5px per side. Median RGB.</div>
+              <div style="font-weight:700;">Adjacent Glass</div><div style="color:var(--text-2);">50 random pixels 10px above and below the tape strip, inside the glass, same horizontal inset as inner tape. Median RGB.</div>
+              <div style="font-weight:700;">Outer Tape</div><div style="color:var(--text-2);">25 random pixels outside the glass walls, within tape strip rows. Darkest single pixel taken (not median) to anchor the black reference.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="detail-panel" id="detail-panel">
+      <div class="detail-img-wrap" id="detail-img-wrap"></div>
+      <div class="detail-info" id="detail-info"></div>
+    </div>
+  </div>
+</main>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let currentCanvas=null, pdfDoc=null, results=[], currentDetail=null;
+
+// ── File loading ─────────────────────────────────────
+const dropZone=document.getElementById('drop-zone'), fileInput=document.getElementById('file-input');
+dropZone.addEventListener('click',()=>fileInput.click());
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover');});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('dragover');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+fileInput.addEventListener('change',()=>{if(fileInput.files[0])handleFile(fileInput.files[0]);});
+
+async function handleFile(file){
+  if(file.name.toLowerCase().endsWith('.pdf')){
+    pdfDoc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+    await buildThumbs();
+    document.getElementById('pdf-controls').classList.add('show');
+  } else {
+    pdfDoc=null;
+    document.getElementById('pdf-controls').classList.remove('show');
+    const img=new Image();
+    img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);currentCanvas=c;preview(c);};
+    img.src=URL.createObjectURL(file);
+  }
+  document.getElementById('analyze-btn').classList.add('show');
+}
+async function buildThumbs(){
+  const strip=document.getElementById('pdf-thumb-strip');strip.innerHTML='';
+  for(let i=0;i<pdfDoc.numPages;i++){
+    const c=await renderPage(i,0.12);
+    const img=document.createElement('img');img.className='pdf-thumb'+(i===0?' selected':'');
+    img.src=c.toDataURL();img.dataset.page=i;
+    img.addEventListener('click',async()=>{
+      document.querySelectorAll('.pdf-thumb').forEach(t=>t.classList.remove('selected'));
+      img.classList.add('selected');
+      currentCanvas=await renderPage(+img.dataset.page,2.0);
+      preview(currentCanvas);
+    });
+    strip.appendChild(img);
+  }
+  currentCanvas=await renderPage(0,2.0); preview(currentCanvas);
+}
+async function renderPage(idx,scale){
+  const page=await pdfDoc.getPage(idx+1),vp=page.getViewport({scale});
+  const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c;
+}
+function preview(canvas){
+  dropZone.style.padding='14px';
+  const old=dropZone.querySelector('.prev-img');if(old)old.remove();
+  const img=document.createElement('img');img.className='prev-img';
+  img.style.cssText='max-width:100%;max-height:180px;border-radius:6px;display:block;margin:8px auto 0;';
+  img.src=canvas.toDataURL('image/jpeg',0.5);dropZone.appendChild(img);
+}
+
+// ── Progress ─────────────────────────────────────────
+function setProgress(pct,msg){
+  document.getElementById('progress-bar').style.width=pct+'%';
+  document.getElementById('progress-label').textContent=msg;
+}
+
+// ── Step 1: Find image blocks in the PDF ─────────────
+// The PDF has a white (255,255,255) background.
+// Image blocks are contiguous rows/cols of non-white pixels.
+// Improvements to handle touching/merged tube crops:
+//  1. Column gap threshold lowered so even narrow white gaps split tubes
+//  2. After detection, any crop wider than 1.5× the median width is
+//     assumed to contain multiple tubes and is split at its midpoint
+function findImageBlocks(canvas){
+  const W=canvas.width, H=canvas.height;
+  const d=canvas.getContext('2d').getImageData(0,0,W,H).data;
+  const WH_THRESH=248;
+
+  // Per-row: count non-white pixels
+  const rowNW=new Int32Array(H);
+  for(let y=0;y<H;y++){
+    let c=0;
+    for(let x=0;x<W;x++){const i=(y*W+x)*4;if((d[i]+d[i+1]+d[i+2])/3<WH_THRESH)c++;}
+    rowNW[y]=c;
+  }
+  const minNW=Math.round(W*0.05);
+  const rowBands=[];let rStart=null;
+  for(let y=0;y<H;y++){
+    if(rowNW[y]>minNW && rStart===null) rStart=y;
+    else if(rowNW[y]<=minNW && rStart!==null){
+      if(y-rStart>50) rowBands.push([rStart,y]);
+      rStart=null;
+    }
+  }
+  if(rStart!==null && H-rStart>50) rowBands.push([rStart,H]);
+
+  const rawTubes=[];
+  for(const [ry1,ry2] of rowBands){
+    const colNW=new Int32Array(W);
+    for(let x=0;x<W;x++){
+      let c=0;
+      for(let y=ry1;y<ry2;y++){const i=(y*W+x)*4;if((d[i]+d[i+1]+d[i+2])/3<WH_THRESH)c++;}
+      colNW[x]=c;
+    }
+
+    // IMPROVEMENT 1: Use a lower column gap threshold (1% of band height instead of 5%)
+    // so even a few white/near-white columns between close tubes are treated as a split.
+    const minNWc=Math.round((ry2-ry1)*0.01);
+    const spans=[];let cStart=null;
+    for(let x=0;x<W;x++){
+      if(colNW[x]>minNWc && cStart===null) cStart=x;
+      else if(colNW[x]<=minNWc && cStart!==null){
+        if(x-cStart>20) spans.push([cStart,x]);
+        cStart=null;
+      }
+    }
+    if(cStart!==null && W-cStart>20) spans.push([cStart,W]);
+
+    for(const [cx1,cx2] of spans){
+      rawTubes.push({x:cx1, y:ry1, w:cx2-cx1, h:ry2-ry1});
+    }
+  }
+
+  // IMPROVEMENT 2: For any crop wider than 1.5× the median, scan left-to-right.
+  // Any column where 90% of its pixels are within TOL of each other in color
+  // is uniform background — use it as a split point.
+  if(rawTubes.length === 0) return rawTubes;
+
+  const widths=[...rawTubes].map(t=>t.w).sort((a,b)=>a-b);
+  const medianW=widths[Math.floor(widths.length/2)];
+  const splitThresh=medianW*1.5;
+
+  const UNIFORM_TOL=15, UNIFORM_FRAC=0.90;
+
+  // Sample up to MAX_SAMPLES evenly-spaced rows to check uniformity — fast
+  function colIsUniform(absX, absY, h){
+    const MAX=40;
+    const step=Math.max(1, Math.floor(h/MAX));
+    let rMin=255,rMax=0,gMin=255,gMax=0,bMin=255,bMax=0,n=0;
+    for(let y=absY;y<absY+h;y+=step){
+      const i=(y*W+absX)*4;
+      const r=d[i],g=d[i+1],b=d[i+2];
+      if(r<rMin)rMin=r;if(r>rMax)rMax=r;
+      if(g<gMin)gMin=g;if(g>gMax)gMax=g;
+      if(b<bMin)bMin=b;if(b>bMax)bMax=b;
+      n++;
+    }
+    return (rMax-rMin)<=UNIFORM_TOL && (gMax-gMin)<=UNIFORM_TOL && (bMax-bMin)<=UNIFORM_TOL;
+  }
+
+  function splitOnUniform(t){
+    if(t.w <= splitThresh) return [t];
+    // Find all uniform columns (split boundaries)
+    const splitCols=[]; // relative x within crop
+    for(let x=0;x<t.w;x++){
+      if(colIsUniform(t.x+x, t.y, t.h)) splitCols.push(x);
+    }
+    if(splitCols.length === 0) return [t]; // nothing to split on
+
+    // Build content spans between runs of uniform columns
+    const pieces=[];
+    let spanStart=0;
+    let inUniform=false;
+    for(let x=0;x<=t.w;x++){
+      const uni = x<t.w && splitCols.includes(x); // use Set for perf below
+      if(!inUniform && uni){
+        // entering uniform gap — end current content span
+        if(x-spanStart>10) pieces.push({x:t.x+spanStart,y:t.y,w:x-spanStart,h:t.h});
+        inUniform=true;
+      } else if(inUniform && !uni){
+        // leaving uniform gap — start new content span
+        spanStart=x;
+        inUniform=false;
+      }
+    }
+    if(!inUniform && t.w-spanStart>10)
+      pieces.push({x:t.x+spanStart,y:t.y,w:t.w-spanStart,h:t.h});
+
+    if(pieces.length <= 1) return [t];
+    // Recursively split any still-oversized pieces
+    const result=[];
+    for(const p of pieces) result.push(...splitOnUniform(p));
+    return result;
+  }
+
+  // Use a Set for fast lookup in splitOnUniform
+  const origSplitOnUniform=splitOnUniform;
+  function splitOnUniformFast(t){
+    if(t.w <= splitThresh) return [t];
+    const uniSet=new Set();
+    for(let x=0;x<t.w;x++){
+      if(colIsUniform(t.x+x, t.y, t.h)) uniSet.add(x);
+    }
+    if(uniSet.size === 0) return [t];
+    const pieces=[];
+    let spanStart=0,inUni=false;
+    for(let x=0;x<=t.w;x++){
+      const uni=uniSet.has(x);
+      if(!inUni&&uni){if(x-spanStart>10)pieces.push({x:t.x+spanStart,y:t.y,w:x-spanStart,h:t.h});inUni=true;}
+      else if(inUni&&!uni){spanStart=x;inUni=false;}
+    }
+    if(!inUni&&t.w-spanStart>10)pieces.push({x:t.x+spanStart,y:t.y,w:t.w-spanStart,h:t.h});
+    if(pieces.length<=1) return [t];
+    const result=[];
+    for(const p of pieces) result.push(...splitOnUniformFast(p));
+    return result;
+  }
+
+  const tubes=[];
+  for(const t of rawTubes) tubes.push(...splitOnUniformFast(t));
+  return tubes;
+}
+
+// ── Trim background by scanning outward from the image centre ──────────
+// From the centre row, scan upward and downward one row at a time.
+// From the centre column, scan left and right one column at a time.
+// The moment a row or column is "uniform" (all pixels within tol of each
+// other in every channel) it has hit the solid-colour background — crop
+// everything from that point to the edge.
+// This reliably removes label rows, trailing white, and side margins
+// without ever cutting into the actual tube photo.
+function trimWhiteBorders(canvas){
+  const w=canvas.width, h=canvas.height;
+  const d=canvas.getContext('2d').getImageData(0,0,w,h).data;
+  const TOL=12; // max channel range to call a row/col uniform
+
+  function rowUniform(y){
+    let rMin=255,rMax=0,gMin=255,gMax=0,bMin=255,bMax=0;
+    for(let x=0;x<w;x++){
+      const i=(y*w+x)*4;
+      const r=d[i],g=d[i+1],b=d[i+2];
+      if(r<rMin)rMin=r; if(r>rMax)rMax=r;
+      if(g<gMin)gMin=g; if(g>gMax)gMax=g;
+      if(b<bMin)bMin=b; if(b>bMax)bMax=b;
+    }
+    return(rMax-rMin)<=TOL&&(gMax-gMin)<=TOL&&(bMax-bMin)<=TOL;
+  }
+  function colUniform(x){
+    let rMin=255,rMax=0,gMin=255,gMax=0,bMin=255,bMax=0;
+    for(let y=0;y<h;y++){
+      const i=(y*w+x)*4;
+      const r=d[i],g=d[i+1],b=d[i+2];
+      if(r<rMin)rMin=r; if(r>rMax)rMax=r;
+      if(g<gMin)gMin=g; if(g>gMax)gMax=g;
+      if(b<bMin)bMin=b; if(b>bMax)bMax=b;
+    }
+    return(rMax-rMin)<=TOL&&(gMax-gMin)<=TOL&&(bMax-bMin)<=TOL;
+  }
+
+  const cy=Math.round(h/2), cx=Math.round(w/2);
+
+  // Scan upward from centre — stop when a uniform row is hit
+  let top=0;
+  for(let y=cy;y>=0;y--){ if(rowUniform(y)){ top=y+1; break; } }
+
+  // Scan downward from centre
+  let bot=h;
+  for(let y=cy;y<h;y++){ if(rowUniform(y)){ bot=y; break; } }
+
+  // Scan leftward from centre
+  let left=0;
+  for(let x=cx;x>=0;x--){ if(colUniform(x)){ left=x+1; break; } }
+
+  // Scan rightward from centre
+  let right=w;
+  for(let x=cx;x<w;x++){ if(colUniform(x)){ right=x; break; } }
+
+  if(top===0&&bot===h&&left===0&&right===w) return canvas;
+  const cw=Math.max(1,right-left), ch=Math.max(1,bot-top);
+  const out=document.createElement('canvas');
+  out.width=cw; out.height=ch;
+  out.getContext('2d').drawImage(canvas,left,top,cw,ch,0,0,cw,ch);
+  return out;
+}
+
+// ── Step 2: Find glass border + fill line inside a crop ──
+// Returns { glassL, glassR, glassTop, glassBot, borderTop }
+// borderTop = fill line row (where varnish starts) if significant varnish detected,
+//             otherwise glass top (for clean tubes)
+function findGlassBorder(d, w, h){
+  // Grayscale
+  const gray=new Uint8ClampedArray(w*h);
+  for(let i=0;i<w*h;i++) gray[i]=Math.round((d[i*4]+d[i*4+1]+d[i*4+2])/3);
+
+  // Sobel horizontal gradient → vertical edges (glass walls)
+  const sobelX=new Float32Array(w*h);
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+    const tl=gray[(y-1)*w+(x-1)],tr=gray[(y-1)*w+(x+1)];
+    const ml=gray[y*w+(x-1)],   mr=gray[y*w+(x+1)];
+    const bl=gray[(y+1)*w+(x-1)],br=gray[(y+1)*w+(x+1)];
+    sobelX[y*w+x]=Math.abs(-tl-2*ml-bl+tr+2*mr+br);
+  }
+  const edges=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++) edges[i]=sobelX[i]>20?1:0;
+
+  // Column edge sums (top 85%)
+  const topH=Math.round(h*0.85);
+  const colEdge=new Float32Array(w);
+  for(let y=0;y<topH;y++) for(let x=0;x<w;x++) colEdge[x]+=edges[y*w+x];
+  colEdge[0]=colEdge[1]=colEdge[w-1]=colEdge[w-2]=0;
+
+  // Left / right walls
+  let glassL=2,glassR=w-3,maxL=0,maxR=0;
+  for(let x=2;x<Math.round(w/2);x++) if(colEdge[x]>maxL){maxL=colEdge[x];glassL=x;}
+  for(let x=Math.round(w/2);x<w-2;x++) if(colEdge[x]>maxR){maxR=colEdge[x];glassR=x;}
+
+  // Glass top
+  const wb=Math.max(2,Math.round((glassR-glassL)*0.04));
+  let glassTop=0;
+  topScan:for(let y=0;y<Math.round(h*0.5);y++){
+    for(let x=Math.max(0,glassL-wb);x<=Math.min(w-1,glassL+wb);x++) if(edges[y*w+x]){glassTop=Math.max(0,y-1);break topScan;}
+    for(let x=Math.max(0,glassR-wb);x<=Math.min(w-1,glassR+wb);x++) if(edges[y*w+x]){glassTop=Math.max(0,y-1);break topScan;}
+  }
+
+  // Glass bottom
+  let glassBot=h-1;
+  for(let y=h-1;y>Math.round(h*0.3);y--){
+    let found=false;
+    for(let x=Math.max(0,glassL-4);x<=Math.min(w-1,glassR+4);x++) if(edges[y*w+x]){found=true;break;}
+    if(found){glassBot=y;break;}
+  }
+
+  // ── Find strip (black tape) via background edge columns ──
+  const edgeW=Math.max(2,Math.round(w*0.08));
+  const rowAvg=new Float32Array(h);
+  for(let y=0;y<h;y++){
+    let s=0,n=0;
+    for(let x=0;x<edgeW;x++){s+=gray[y*w+x]; s+=gray[y*w+(w-1-x)]; n+=2;}
+    rowAvg[y]=s/n;
+  }
+  // smooth rowAvg
+  const smRow=new Float32Array(h);
+  for(let y=0;y<h;y++){let s=0,c=0;for(let k=-2;k<=2;k++){const yy=y+k;if(yy>=0&&yy<h){s+=rowAvg[yy];c++;}}smRow[y]=s/c;}
+  const bgBright=new Float32Array([...smRow].sort((a,b)=>a-b))[Math.floor(h*0.80)];
+  const stripThresh=bgBright*0.72;
+  let stripTop=-1,stripBot=-1,bestContrast=-1,stStart=null;
+  for(let y=0;y<h;y++){
+    if(smRow[y]<stripThresh&&stStart===null){stStart=y;}
+    else if(smRow[y]>=stripThresh&&stStart!==null){
+      const ht=y-stStart;
+      if(ht>=3&&ht<=h*0.20){
+        let sum=0;for(let k=stStart;k<y;k++)sum+=smRow[k];
+        const contrast=bgBright-sum/ht;
+        if(contrast>bestContrast){bestContrast=contrast;stripTop=stStart;stripBot=y;}
+      }
+      stStart=null;
+    }
+  }
+
+  // ── Find fill line: search upward from just above the tape ──
+  // Strategy: measure the varnish brightness just above the skip zone,
+  // then use an adaptive threshold that is conservative for dark tubes
+  // (where even a small drop matters) and more liberal for lighter ones
+  // (where the transition from headspace to varnish is subtler).
+  const cx1=glassL+Math.round((glassR-glassL)*0.25);
+  const cx2=glassR-Math.round((glassR-glassL)*0.25);
+  const rowB=new Float32Array(h);
+  for(let y=0;y<h;y++){
+    let s=0,n=0;
+    for(let x=cx1;x<cx2;x++){s+=gray[y*w+x];n++;}
+    rowB[y]=n>0?s/n:128;
+  }
+  // Light smoothing (5px) to remove pixel noise
+  const smB=new Float32Array(h);
+  for(let y=0;y<h;y++){let s=0,c=0;for(let k=-2;k<=2;k++){const yy=y+k;if(yy>=0&&yy<h){s+=rowB[yy];c++;}}smB[y]=s/c;}
+
+  const WIN=5;  // small window — only catches sharp cliffs, not gradual fades
+  const stripH=stripTop>0&&stripBot>0 ? stripBot-stripTop : 20;
+  // Skip 2× strip height above strip to avoid tape transition being detected
+  const searchFrom=stripTop>0 ? stripTop - stripH*2 : Math.round(h*0.7);
+
+  // Measure varnish brightness from the 40px window just above the skip zone
+  const vStart=Math.max(glassTop, searchFrom-40);
+  let vSum=0, vN=0;
+  for(let y=vStart;y<searchFrom;y++){vSum+=smB[y];vN++;}
+  const varnishBright = vN>0 ? vSum/vN : 128;
+
+  // Adaptive threshold — lowered across the board to catch oil fill lines on
+  // moderately dirty glass, not just heavy deposits.
+  // Dark varnish (<30):     threshold=6
+  // Medium (30-120):        threshold scales 6→18
+  // Light (120-220):        threshold scales 18→28
+  // Very light/clean(>220): threshold=35
+  let threshold;
+  if(varnishBright < 30)       threshold = 6;
+  else if(varnishBright < 120) threshold = 6  + (varnishBright-30)  / 90  * 12;
+  else if(varnishBright < 220) threshold = 18 + (varnishBright-120) / 100 * 10;
+  else                         threshold = 35;
+
+  // Scan upward from skip zone looking for the oil fill line.
+  // If the first pass misses, retry up to 8 more times, reducing the threshold
+  // by 25% each pass (×0.75) until something is found or the floor (2.0) is hit.
+  // The confirmation guard scales down with the threshold so the two stay matched.
+  function scanForFill(thresh){
+    for(let y=Math.min(searchFrom,h-WIN-1); y>glassTop+WIN; y--){
+      if(y<WIN||y+WIN>=h) continue;
+      const drop = smB[y]-smB[y+WIN];
+      if(drop > thresh){
+        const nAbove = Math.min(20, y);
+        const nBelow = Math.min(20, h-1-(y+WIN));
+        let sumAbove=0, sumBelow=0;
+        for(let k=0;k<nAbove;k++) sumAbove+=smB[Math.max(0,y-1-k)];
+        for(let k=0;k<nBelow;k++) sumBelow+=smB[Math.min(h-1,y+WIN+k)];
+        const meanAbove = nAbove>0 ? sumAbove/nAbove : smB[y];
+        const meanBelow = nBelow>0 ? sumBelow/nBelow : smB[y+WIN];
+        if(meanAbove - meanBelow > thresh * 0.35){
+          return y+Math.round(WIN/2);
+        }
+      }
+    }
+    return -1;
+  }
+
+  let fillY = -1;
+  let currentThresh = threshold;
+  const MIN_THRESH = 2.0;
+  for(let pass=0; pass<=8 && fillY<0 && currentThresh>=MIN_THRESH; pass++){
+    fillY = scanForFill(currentThresh);
+    if(fillY < 0) currentThresh = Math.max(MIN_THRESH, currentThresh * 0.75);
+  }
+
+  const hasVarnish = fillY>=0;
+  const borderTop  = hasVarnish ? fillY : glassTop;
+  const borderBot  = Math.round(glassBot - h*0.12);
+
+  return{glassL,glassR,glassTop,glassBot,borderTop,borderBot,
+         stripTop,stripBot,hasVarnish};
+}
+
+// ── Sample 100 random pixels inside glass, outside tape ──────────────────
+// Samples only within the pink border region: borderTop → borderBot,
+// glassL+wallW → glassR-wallW, skipping tape rows.
+function sampleGlassColor(d, w, h, glassL, glassR, glassTop, glassBot, stripTop, stripBot, borderTop, borderBot){
+  const SAMPLES = 100;
+  const wallW = Math.max(2, Math.round((glassR-glassL)*0.10)); // avoid wall edge pixels
+  const innerL = glassL + wallW;
+  const innerR = glassR - wallW;
+  // Clamp sample region strictly to the pink border
+  const innerT = Math.max(glassTop + 2, borderTop);
+  const innerB = Math.min(glassBot,     borderBot);
+
+  if(innerR <= innerL || innerB <= innerT) return {medianRgb:[128,128,128], samples:[]};
+
+  const samples = [];
+  const seen = new Set();
+  let attempts = 0;
+  const maxAttempts = SAMPLES * 80;
+
+  while(samples.length < SAMPLES && attempts < maxAttempts){
+    attempts++;
+    const px = innerL + Math.floor(Math.random() * (innerR - innerL));
+    const py = innerT + Math.floor(Math.random() * (innerB - innerT));
+    // Skip tape rows
+    if(stripTop >= 0 && py >= stripTop && py < stripBot) continue;
+    const key = py * w + px;
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const i = key * 4;
+    samples.push({x:px, y:py, r:d[i], g:d[i+1], b:d[i+2]});
+  }
+
+  if(samples.length === 0) return {medianRgb:[128,128,128], samples:[]};
+
+  const rs = samples.map(s=>s.r).sort((a,b)=>a-b);
+  const gs = samples.map(s=>s.g).sort((a,b)=>a-b);
+  const bs = samples.map(s=>s.b).sort((a,b)=>a-b);
+  const mid = Math.floor(samples.length/2);
+  const medianRgb = [rs[mid], gs[mid], bs[mid]];
+
+  return {medianRgb, samples};
+}
+
+// ── Sample 100 random pixels OUTSIDE glass (left/right background) ────────
+// Samples from the region to the left and right of the glass walls,
+// at the same vertical range as the pink border, excluding tape rows.
+function sampleBgColor(d, w, h, glassL, glassR, borderTop, borderBot, stripTop, stripBot){
+  const SAMPLES = 100;
+  // Background region: outside glass walls, within borderTop–borderBot vertically
+  // Use full width outside the glass on each side, leaving a 2px buffer from the wall
+  const bgMargin = 2;
+  const bgLeftR  = Math.max(0,    glassL - bgMargin);  // right edge of left background zone
+  const bgRightL = Math.min(w-1,  glassR + bgMargin);  // left edge of right background zone
+  const innerT   = borderTop;
+  const innerB   = borderBot;
+
+  if(innerB <= innerT) return {medianRgb:[128,128,128], bgSamples:[]};
+
+  const bgSamples = [];
+  const seen = new Set();
+  let attempts = 0;
+  const maxAttempts = SAMPLES * 80;
+
+  while(bgSamples.length < SAMPLES && attempts < maxAttempts){
+    attempts++;
+    // Randomly pick left or right zone
+    let px, py;
+    py = innerT + Math.floor(Math.random() * (innerB - innerT));
+    // Skip tape rows
+    if(stripTop >= 0 && py >= stripTop && py < stripBot) continue;
+
+    // Choose left or right zone proportionally to available width
+    const leftW  = bgLeftR;
+    const rightW = Math.max(0, w-1 - bgRightL);
+    if(leftW + rightW <= 0) { attempts = maxAttempts; break; }
+    if(Math.random() < leftW / (leftW + rightW)){
+      if(bgLeftR <= 0) continue;
+      px = Math.floor(Math.random() * bgLeftR);
+    } else {
+      if(rightW <= 0) continue;
+      px = bgRightL + Math.floor(Math.random() * rightW);
+    }
+    px = Math.max(0, Math.min(w-1, px));
+    const key = py * w + px;
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const i = key * 4;
+    bgSamples.push({x:px, y:py, r:d[i], g:d[i+1], b:d[i+2]});
+  }
+
+  if(bgSamples.length === 0) return {medianRgb:[128,128,128], bgSamples:[]};
+
+  const rs = bgSamples.map(s=>s.r).sort((a,b)=>a-b);
+  const gs = bgSamples.map(s=>s.g).sort((a,b)=>a-b);
+  const bs = bgSamples.map(s=>s.b).sort((a,b)=>a-b);
+  const mid = Math.floor(bgSamples.length/2);
+  return {medianRgb:[rs[mid],gs[mid],bs[mid]], bgSamples};
+}
+
+// ── Sample 50 random pixels inside the blue (tape) highlight ─────────────
+// Samples within the glass walls at strip rows only.
+function sampleTapeColor(d, w, h, glassL, glassR, stripTop, stripBot){
+  const SAMPLES = 50;
+  const wallW = Math.max(2, Math.round((glassR-glassL)*0.10));
+  const innerL = glassL + wallW + 5;
+  const innerR = glassR - wallW - 5;
+
+  if(stripTop < 0 || stripBot <= stripTop || innerR <= innerL)
+    return {medianRgb:[128,128,128], tapeSamples:[]};
+
+  const tapeSamples = [];
+  const seen = new Set();
+  let attempts = 0;
+  const maxAttempts = SAMPLES * 80;
+
+  while(tapeSamples.length < SAMPLES && attempts < maxAttempts){
+    attempts++;
+    const px = innerL + Math.floor(Math.random() * (innerR - innerL));
+    const py = stripTop + Math.floor(Math.random() * (stripBot - stripTop));
+    const key = py * w + px;
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const i = key * 4;
+    tapeSamples.push({x:px, y:py, r:d[i], g:d[i+1], b:d[i+2]});
+  }
+
+  if(tapeSamples.length === 0) return {medianRgb:[128,128,128], tapeSamples:[]};
+
+  const rs = tapeSamples.map(s=>s.r).sort((a,b)=>a-b);
+  const gs = tapeSamples.map(s=>s.g).sort((a,b)=>a-b);
+  const bs = tapeSamples.map(s=>s.b).sort((a,b)=>a-b);
+  const mid = Math.floor(tapeSamples.length/2);
+  return {medianRgb:[rs[mid],gs[mid],bs[mid]], tapeSamples};
+}
+
+
+
+// ── Sample 10px above + below the blue tape box (inside glass) ───────────
+// The "adjacent glass" color — what the glass looks like right next to the
+// tape without varnish influence. Used as the reference in opacity comparison.
+function sampleNearTapeColor(d, w, h, glassL, glassR, stripTop, stripBot){
+  const SAMPLES = 50;
+  const BAND = 10;
+  const wallW = Math.max(2, Math.round((glassR-glassL)*0.10));
+  const innerL = glassL + wallW + 5;
+  const innerR = glassR - wallW - 5;
+  if(innerR <= innerL || stripTop < 0 || stripBot <= stripTop)
+    return {medianRgb:[128,128,128], nearTapeSamples:[]};
+
+  // Two zones: BAND rows above the strip, BAND rows below
+  const zones = [];
+  const aboveT = Math.max(0, stripTop - BAND), aboveB = stripTop;
+  if(aboveB > aboveT) zones.push([aboveT, aboveB]);
+  const belowT = stripBot, belowB = Math.min(h, stripBot + BAND);
+  if(belowB > belowT) zones.push([belowT, belowB]);
+  if(!zones.length) return {medianRgb:[128,128,128], nearTapeSamples:[]};
+
+  const totalRows = zones.reduce((s,[t,b])=>s+(b-t), 0);
+  const nearTapeSamples = [], seen = new Set();
+  let attempts = 0;
+  while(nearTapeSamples.length < SAMPLES && attempts < SAMPLES * 80){
+    attempts++;
+    let rowInTotal = Math.floor(Math.random() * totalRows);
+    let py = 0;
+    for(const [zt,zb] of zones){
+      const zh = zb-zt;
+      if(rowInTotal < zh){ py = zt + rowInTotal; break; }
+      rowInTotal -= zh;
+    }
+    const px = innerL + Math.floor(Math.random() * (innerR - innerL));
+    const key = py*w+px;
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const i = key*4;
+    nearTapeSamples.push({x:px, y:py, r:d[i], g:d[i+1], b:d[i+2]});
+  }
+  if(!nearTapeSamples.length) return {medianRgb:[128,128,128], nearTapeSamples:[]};
+  const rs=nearTapeSamples.map(s=>s.r).sort((a,b)=>a-b);
+  const gs=nearTapeSamples.map(s=>s.g).sort((a,b)=>a-b);
+  const bs=nearTapeSamples.map(s=>s.b).sort((a,b)=>a-b);
+  const mid=Math.floor(nearTapeSamples.length/2);
+  return {medianRgb:[rs[mid],gs[mid],bs[mid]], nearTapeSamples};
+}
+
+// ── Sample 25 pixels of tape OUTSIDE the glassware ───────────────────────
+// Samples in the strip rows but in the background columns (left/right of glass walls).
+// This is the unobstructed tape color — the true reference "black" for scoring.
+function sampleOuterTapeColor(d, w, h, glassL, glassR, stripTop, stripBot){
+  const SAMPLES = 25;
+  if(stripTop < 0 || stripBot <= stripTop) return {medianRgb:[30,30,30], outerTapeSamples:[]};
+
+  // Outside glass: columns 0..glassL-1 and glassR+1..w-1
+  const leftW  = Math.max(0, glassL);
+  const rightW = Math.max(0, w - 1 - glassR);
+  if(leftW + rightW <= 0) return {medianRgb:[30,30,30], outerTapeSamples:[]};
+
+  const outerTapeSamples = [];
+  const seen = new Set();
+  let attempts = 0;
+  while(outerTapeSamples.length < SAMPLES && attempts < SAMPLES * 80){
+    attempts++;
+    const py = stripTop + Math.floor(Math.random() * (stripBot - stripTop));
+    let px;
+    if(Math.random() < leftW/(leftW+rightW)){
+      px = Math.floor(Math.random() * leftW);
+    } else {
+      px = glassR + 1 + Math.floor(Math.random() * rightW);
+    }
+    px = Math.max(0, Math.min(w-1, px));
+    const key = py*w+px;
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const i = key*4;
+    outerTapeSamples.push({x:px, y:py, r:d[i], g:d[i+1], b:d[i+2]});
+  }
+  if(!outerTapeSamples.length) return {medianRgb:[30,30,30], outerTapeSamples:[]};
+  // Use the darkest pixel (lowest total brightness) as the true black reference.
+  // More robust than median — a few lighter pixels (reflections, edge artifacts)
+  // won't pull the reference value up.
+  let darkest = outerTapeSamples[0];
+  let darkestBright = darkest.r + darkest.g + darkest.b;
+  for(const s of outerTapeSamples){
+    const bright = s.r + s.g + s.b;
+    if(bright < darkestBright){ darkest = s; darkestBright = bright; }
+  }
+  return {medianRgb:[darkest.r, darkest.g, darkest.b], outerTapeSamples};
+}
+
+
+function colorDist(rgb1, rgb2){
+  return Math.sqrt((rgb1[0]-rgb2[0])**2+(rgb1[1]-rgb2[1])**2+(rgb1[2]-rgb2[2])**2);
+}
+function drawBorder(overlayCanvas,w,h,gL,gR,borderTop,borderBot,stripTop,stripBot,samples,bgSamples,tapeSamples,nearTapeSamples,outerTapeSamples){
+  overlayCanvas.width=w; overlayCanvas.height=h;
+  const ctx=overlayCanvas.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+  ctx.lineJoin='round';
+
+  if(samples&&samples.length){ctx.fillStyle='rgba(0,220,220,0.85)';for(const s of samples){ctx.beginPath();ctx.arc(s.x,s.y,1.5,0,Math.PI*2);ctx.fill();}}
+  if(bgSamples&&bgSamples.length){ctx.fillStyle='rgba(255,160,20,0.85)';for(const s of bgSamples){ctx.beginPath();ctx.arc(s.x,s.y,1.5,0,Math.PI*2);ctx.fill();}}
+  if(tapeSamples&&tapeSamples.length){ctx.fillStyle='rgba(52,94,158,0.85)';for(const s of tapeSamples){ctx.beginPath();ctx.arc(s.x,s.y,1.5,0,Math.PI*2);ctx.fill();}}
+  if(nearTapeSamples&&nearTapeSamples.length){ctx.fillStyle='rgba(180,220,30,0.85)';for(const s of nearTapeSamples){ctx.beginPath();ctx.arc(s.x,s.y,1.5,0,Math.PI*2);ctx.fill();}}
+  if(outerTapeSamples&&outerTapeSamples.length){ctx.fillStyle='rgba(255,255,255,0.90)';for(const s of outerTapeSamples){ctx.beginPath();ctx.arc(s.x,s.y,1.5,0,Math.PI*2);ctx.fill();}}
+
+  ctx.strokeStyle='rgba(255,20,147,0.92)';ctx.lineWidth=1.5;
+  ctx.strokeRect(gL+0.5,borderTop+0.5,gR-gL-1,borderBot-borderTop-1);
+  if(stripTop>=0&&stripBot>stripTop){
+    ctx.strokeStyle='rgba(52,94,158,0.92)';ctx.lineWidth=1.5;
+    ctx.strokeRect(gL+0.5,stripTop+0.5,gR-gL-1,stripBot-stripTop-1);
+  }
+}
+
+
+// ── Draggable highlights ──────────────────────────────
+// Adds drag-to-resize behaviour to the pink highlight rectangle.
+// A transparent hit canvas sits on top of the visual overlay.
+// It only captures pointer events when the cursor is within HIT_PX
+// of an actual highlight line (in image coords). Everywhere else
+// clicks fall through to the card beneath.
+//
+// r.borderTop / r.borderBot / r.glassL / r.glassR are mutated live.
+// After each drag the visual overlay is redrawn.
+
+function makeDraggable(hitCanvas, visualOverlay, r, redrawFn) {
+  const HIT = 6; // image-pixel tolerance around each line
+
+  // Convert a pointer event position (in CSS pixels on hitCanvas) → image coords
+  function toImg(e) {
+    const rect = hitCanvas.getBoundingClientRect();
+    const src  = e.touches ? e.touches[0] : e;
+    const fx   = (src.clientX - rect.left)  / rect.width;
+    const fy   = (src.clientY - rect.top)   / rect.height;
+    return { px: fx * r.w, py: fy * r.h };
+  }
+
+  // Which edge of the pink rect is the point (px,py) near?
+  // Returns 'top'|'bottom'|'left'|'right'|null
+  function nearEdge(px, py) {
+    const inX = px >= r.glassL - HIT && px <= r.glassR + HIT;
+    const inY = py >= r.borderTop - HIT && py <= r.borderBot + HIT;
+    if (!inX && !inY) return null;
+    if (inX && Math.abs(py - r.borderTop) <= HIT) return 'top';
+    if (inX && Math.abs(py - r.borderBot) <= HIT) return 'bottom';
+    if (inY && Math.abs(px - r.glassL)    <= HIT) return 'left';
+    if (inY && Math.abs(px - r.glassR)    <= HIT) return 'right';
+    return null;
+  }
+
+  let drag = null; // active edge being dragged
+
+  // pointer-events toggling: only catch events when near a line
+  function syncPointerEvents(e) {
+    if (drag) return; // keep capturing during drag
+    const { px, py } = toImg(e);
+    const edge = nearEdge(px, py);
+    hitCanvas.style.pointerEvents = edge ? 'auto' : 'none';
+    hitCanvas.style.cursor = edge === 'top' || edge === 'bottom' ? 'ns-resize'
+                           : edge === 'left' || edge === 'right'  ? 'ew-resize'
+                           : 'default';
+  }
+
+  // We need mousemove on the PARENT so we can detect nearness even when
+  // pointer-events is currently 'none' on the hitCanvas
+  const parent = hitCanvas.parentElement;
+  parent.addEventListener('mousemove', syncPointerEvents);
+
+  hitCanvas.addEventListener('mousedown', e => {
+    const { px, py } = toImg(e);
+    const edge = nearEdge(px, py);
+    if (!edge) return;
+    e.preventDefault(); e.stopPropagation();
+    drag = edge;
+    hitCanvas.style.pointerEvents = 'auto'; // keep capturing
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!drag) return;
+    const { px, py } = toImg(e);
+    apply(drag, px, py);
+    redrawFn();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!drag) return;
+    drag = null;
+    hitCanvas.style.pointerEvents = 'none';
+  });
+
+  // Touch support
+  hitCanvas.addEventListener('touchstart', e => {
+    const { px, py } = toImg(e);
+    const edge = nearEdge(px, py);
+    if (!edge) return;
+    e.preventDefault(); e.stopPropagation();
+    drag = edge;
+  }, { passive: false });
+
+  window.addEventListener('touchmove', e => {
+    if (!drag) return;
+    e.preventDefault();
+    const { px, py } = toImg(e);
+    apply(drag, px, py);
+    redrawFn();
+  }, { passive: false });
+
+  window.addEventListener('touchend', () => { drag = null; });
+
+  function apply(edge, px, py) {
+    if (edge === 'top')    r.borderTop = Math.max(0,          Math.min(Math.round(py), r.borderBot - 4));
+    if (edge === 'bottom') r.borderBot = Math.max(r.borderTop + 4, Math.min(Math.round(py), r.h));
+    if (edge === 'left')   r.glassL    = Math.max(0,          Math.min(Math.round(px), r.glassR - 4));
+    if (edge === 'right')  r.glassR    = Math.max(r.glassL + 4, Math.min(Math.round(px), r.w));
+  }
+}
+
+
+// ── Split modal ───────────────────────────────────────
+// Click/drag anywhere on a tube image to draw a vertical split line.
+// "Split Here" replaces the result with two new cropped results.
+function openSplitModal(r){
+  // Remove any existing modal
+  const existing=document.getElementById('split-modal-backdrop');
+  if(existing) existing.remove();
+
+  let splitX=Math.round(r.w/2); // default split at midpoint (image pixels)
+
+  const backdrop=document.createElement('div');
+  backdrop.className='split-modal-backdrop';
+  backdrop.id='split-modal-backdrop';
+
+  const modal=document.createElement('div');
+  modal.className='split-modal';
+  modal.innerHTML=`
+    <div class="split-modal-title">Split "${r.label}"</div>
+    <div class="split-modal-hint">Click or drag to position the split line (pink). The image will be cut at that point into two separate tubes.</div>`;
+
+  const canvasWrap=document.createElement('div');
+  canvasWrap.className='split-canvas-wrap';
+
+  const img=document.createElement('canvas');
+  img.width=r.w; img.height=r.h;
+  img.style.cssText='display:block;max-height:60vh;width:auto;max-width:80vw;';
+  img.getContext('2d').drawImage(r.crop,0,0);
+  canvasWrap.appendChild(img);
+
+  // Pink split line overlay
+  const line=document.createElement('div');
+  line.className='split-line';
+  canvasWrap.appendChild(line);
+
+  modal.appendChild(canvasWrap);
+
+  const btns=document.createElement('div');
+  btns.className='split-modal-btns';
+  const cancelBtn=document.createElement('button');
+  cancelBtn.textContent='Cancel'; cancelBtn.className='btn-cancel-split';
+  const doBtn=document.createElement('button');
+  doBtn.textContent='✂ Split Here'; doBtn.className='btn-do-split';
+  btns.appendChild(cancelBtn); btns.appendChild(doBtn);
+  modal.appendChild(btns);
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+
+  // Position the split line given image-pixel x
+  function positionLine(imgX){
+    splitX=Math.max(1, Math.min(r.w-1, Math.round(imgX)));
+    const dispW=img.getBoundingClientRect().width || img.offsetWidth || r.w;
+    const frac=splitX/r.w;
+    line.style.left=Math.round(frac*dispW)+'px';
+  }
+
+  positionLine(splitX); // initialise at midpoint
+
+  // Mouse interaction on the canvas
+  function onMouse(e){
+    e.preventDefault();
+    const rect=img.getBoundingClientRect();
+    const src=e.touches?e.touches[0]:e;
+    const fx=(src.clientX-rect.left)/rect.width;
+    positionLine(fx*r.w);
+  }
+  canvasWrap.addEventListener('mousedown',onMouse);
+  canvasWrap.addEventListener('mousemove',e=>{if(e.buttons)onMouse(e);});
+  canvasWrap.addEventListener('touchstart',onMouse,{passive:false});
+  canvasWrap.addEventListener('touchmove',onMouse,{passive:false});
+
+  // Close
+  cancelBtn.addEventListener('click',()=>backdrop.remove());
+  backdrop.addEventListener('click',e=>{if(e.target===backdrop)backdrop.remove();});
+
+  // Do the split
+  doBtn.addEventListener('click',()=>{
+    backdrop.remove();
+    doSplit(r, splitX);
+  });
+}
+
+function doSplit(r, splitX){
+  // Create two new crop canvases
+  const left=document.createElement('canvas');
+  left.width=splitX; left.height=r.h;
+  left.getContext('2d').drawImage(r.crop, 0,0, splitX,r.h, 0,0, splitX,r.h);
+
+  const right=document.createElement('canvas');
+  right.width=r.w-splitX; right.height=r.h;
+  right.getContext('2d').drawImage(r.crop, splitX,0, r.w-splitX,r.h, 0,0, r.w-splitX,r.h);
+
+  // Run border detection on each half
+  function makeResult(crop){
+    const cw=crop.width, ch=crop.height;
+    const d=crop.getContext('2d').getImageData(0,0,cw,ch).data;
+    const{glassL,glassR,glassTop,glassBot,borderTop,borderBot,
+          stripTop,stripBot,hasVarnish}=findGlassBorder(d,cw,ch);
+    return{index:0,label:'',crop,w:cw,h:ch,
+           glassL,glassR,glassTop,glassBot,borderTop,borderBot,
+           stripTop,stripBot,hasVarnish,
+           medianRgb:null,samples:null,bgMedianRgb:null,bgSamples:null,
+           tapeMedianRgb:null,tapeSamples:null,
+           nearTapeMedianRgb:null,nearTapeSamples:null};
+  }
+
+  const leftResult=makeResult(left);
+  const rightResult=makeResult(right);
+
+  // Replace the original result with the two halves
+  const idx=results.findIndex(x=>x.index===r.index);
+  if(idx>=0) results.splice(idx,1,leftResult,rightResult);
+  else results.push(leftResult,rightResult);
+
+  // Re-index and re-render
+  results.forEach((x,i)=>{x.index=i+1;x.label=`Tube ${i+1}`;});
+  renderAdjustGrid();
+}
+
+
+document.getElementById('analyze-btn').addEventListener('click',runAnalysis);
+async function runAnalysis(){
+  if(!currentCanvas){alert('Please load an image or PDF first.');return;}
+  const btn=document.getElementById('analyze-btn');
+  btn.disabled=true;
+  document.getElementById('simulate-btn').style.display='none';
+  document.getElementById('progress-wrap').classList.add('show');
+  document.getElementById('results-section').classList.remove('show');
+  document.getElementById('detail-panel').classList.remove('show');
+  document.getElementById('view-tabs').style.display='none';
+  document.getElementById('adjust-hint').style.display='none';
+  results=[];currentDetail=null;
+
+  setProgress(5,'Finding image blocks...');
+  await new Promise(r=>setTimeout(r,0));
+  const canvas=currentCanvas;
+  const tubes=findImageBlocks(canvas);
+  setProgress(30,`Found ${tubes.length} image(s). Detecting glass borders...`);
+  await new Promise(r=>setTimeout(r,0));
+
+  for(let i=0;i<tubes.length;i++){
+    const t=tubes[i];
+    let crop=document.createElement('canvas');
+    crop.width=t.w; crop.height=t.h;
+    crop.getContext('2d').drawImage(canvas,t.x,t.y,t.w,t.h,0,0,t.w,t.h);
+    crop=trimWhiteBorders(crop);
+    const cw=crop.width, ch=crop.height;
+    const d=crop.getContext('2d').getImageData(0,0,cw,ch).data;
+    const{glassL,glassR,glassTop,glassBot,borderTop,borderBot,
+          stripTop,stripBot,hasVarnish}=findGlassBorder(d,cw,ch);
+    results.push({index:i+1, label:`Tube ${i+1}`, crop,
+                  w:cw, h:ch, glassL, glassR, glassTop, glassBot,
+                  borderTop, borderBot, stripTop, stripBot, hasVarnish,
+                  medianRgb:null, samples:null, bgMedianRgb:null, bgSamples:null,
+                  tapeMedianRgb:null, tapeSamples:null,
+                  nearTapeMedianRgb:null, nearTapeSamples:null,
+                  outerTapeMedianRgb:null, outerTapeSamples:null});
+    setProgress(30+Math.round((i+1)/tubes.length*65), `Tube ${i+1} of ${tubes.length}...`);
+    await new Promise(r=>setTimeout(r,0));
+  }
+
+  setProgress(98,'Rendering...');
+  await new Promise(r=>setTimeout(r,0));
+  renderAdjustGrid();
+  setProgress(100,`${results.length} tube(s) — adjust highlights then Run Simulation.`);
+  btn.disabled=false;
+  document.getElementById('simulate-btn').style.display='inline-block';
+}
+
+// ── Adjust grid — draggable highlights, no detail click ───────────────
+function renderAdjustGrid(){
+  document.getElementById('results-meta').textContent=`${results.length} tubes`;
+  document.getElementById('results-section').classList.add('show');
+  document.getElementById('adjust-hint').style.display='';
+  document.getElementById('view-adjust').style.display='';
+  ['view-glass','view-background','view-compare'].forEach(id=>{
+    document.getElementById(id).style.display='none';
+  });
+
+  const grid=document.getElementById('adjust-grid');grid.innerHTML='';
+  results.forEach(r=>{
+    // Outer wrapper so the delete button sits outside the card
+    const wrapper=document.createElement('div');
+    wrapper.style.cssText='display:flex;flex-direction:column;gap:4px;position:relative;';
+    wrapper.dataset.idx=r.index;
+
+    const card=document.createElement('div');card.className='tube-card';
+    card.style.cursor='default';card.style.transition='none';
+    const wrap=document.createElement('div');wrap.className='tube-img-wrap';
+
+    const base=document.createElement('canvas');
+    base.width=r.w;base.height=r.h;
+    base.style.cssText='display:block;width:100%;height:auto;';
+    base.getContext('2d').drawImage(r.crop,0,0);
+    wrap.appendChild(base);
+
+    const over=document.createElement('canvas');
+    over.className='tube-overlay';
+    drawBorder(over,r.w,r.h,r.glassL,r.glassR,r.borderTop,r.borderBot,r.stripTop,r.stripBot,null,null);
+    wrap.appendChild(over);
+
+    const hit=document.createElement('canvas');
+    hit.width=r.w; hit.height=r.h;
+    hit.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;';
+    wrap.appendChild(hit);
+    makeDraggable(hit, over, r, ()=>{
+      drawBorder(over,r.w,r.h,r.glassL,r.glassR,r.borderTop,r.borderBot,r.stripTop,r.stripBot,null,null);
+    });
+
+    card.appendChild(wrap);
+    const lbl=makeLabel(r);card.appendChild(lbl);
+    // Click the image to open split modal
+    wrap.style.cursor='col-resize';
+    wrap.addEventListener('click', e=>{
+      // Only if not dragging a highlight edge
+      if(e.target===hit) return;
+      openSplitModal(r);
+    });
+    wrapper.appendChild(card);
+
+    // Button row: Split + Remove
+    const btnRow=document.createElement('div');
+    btnRow.style.cssText='display:flex;gap:4px;';
+
+    const splitBtn=document.createElement('button');
+    splitBtn.textContent='✂ Split';
+    splitBtn.style.cssText='flex:1;padding:5px 0;font-size:10px;font-family:"Titillium Web",sans-serif;font-weight:700;letter-spacing:.5px;border:1.5px solid var(--blue);border-radius:6px;background:#fff;color:var(--blue);cursor:pointer;transition:background .15s,color .15s;';
+    splitBtn.addEventListener('mouseenter',()=>{splitBtn.style.background='var(--blue)';splitBtn.style.color='#fff';});
+    splitBtn.addEventListener('mouseleave',()=>{splitBtn.style.background='#fff';splitBtn.style.color='var(--blue)';});
+    splitBtn.addEventListener('click',()=>openSplitModal(r));
+    btnRow.appendChild(splitBtn);
+
+    const delBtn=document.createElement('button');
+    delBtn.textContent='✕ Remove';
+    delBtn.style.cssText='flex:1;padding:5px 0;font-size:10px;font-family:"Titillium Web",sans-serif;font-weight:700;letter-spacing:.5px;border:1.5px solid #e74c3c;border-radius:6px;background:#fff;color:#e74c3c;cursor:pointer;transition:background .15s,color .15s;';
+    delBtn.addEventListener('mouseenter',()=>{delBtn.style.background='#e74c3c';delBtn.style.color='#fff';});
+    delBtn.addEventListener('mouseleave',()=>{delBtn.style.background='#fff';delBtn.style.color='#e74c3c';});
+    delBtn.addEventListener('click',()=>{
+      results=results.filter(x=>x.index!==r.index);
+      results.forEach((x,i)=>{x.label=`Tube ${i+1}`;});
+      renderAdjustGrid();
+    });
+    btnRow.appendChild(delBtn);
+    wrapper.appendChild(btnRow);
+
+    grid.appendChild(wrapper);
+  });
+}
+
+// ── Run Simulation ────────────────────────────────────
+document.getElementById('simulate-btn').addEventListener('click', runSimulation);
+async function runSimulation(){
+  const btn=document.getElementById('simulate-btn');
+  btn.disabled=true;
+  document.getElementById('progress-wrap').classList.add('show');
+  setProgress(5,'Sampling...');
+  await new Promise(r=>setTimeout(r,0));
+
+  for(let i=0;i<results.length;i++){
+    const r=results[i];
+    const d=r.crop.getContext('2d').getImageData(0,0,r.w,r.h).data;
+    const{medianRgb,samples}=sampleGlassColor(d,r.w,r.h,r.glassL,r.glassR,r.glassTop,r.glassBot,
+                                               r.stripTop,r.stripBot,r.borderTop,r.borderBot);
+    const{medianRgb:bgMedianRgb,bgSamples}=sampleBgColor(d,r.w,r.h,r.glassL,r.glassR,
+                                                          r.borderTop,r.borderBot,r.stripTop,r.stripBot);
+    const{medianRgb:tapeMedianRgb,tapeSamples}=sampleTapeColor(d,r.w,r.h,r.glassL,r.glassR,
+                                                                r.stripTop,r.stripBot);
+    const{medianRgb:nearTapeMedianRgb,nearTapeSamples}=sampleNearTapeColor(d,r.w,r.h,r.glassL,r.glassR,
+                                                                            r.stripTop,r.stripBot);
+    const{medianRgb:outerTapeMedianRgb,outerTapeSamples}=sampleOuterTapeColor(d,r.w,r.h,r.glassL,r.glassR,
+                                                                               r.stripTop,r.stripBot);
+    r.medianRgb=medianRgb; r.samples=samples;
+    r.bgMedianRgb=bgMedianRgb; r.bgSamples=bgSamples;
+    r.tapeMedianRgb=tapeMedianRgb; r.tapeSamples=tapeSamples;
+    r.nearTapeMedianRgb=nearTapeMedianRgb; r.nearTapeSamples=nearTapeSamples;
+    r.outerTapeMedianRgb=outerTapeMedianRgb; r.outerTapeSamples=outerTapeSamples;
+    setProgress(5+Math.round((i+1)/results.length*90), `Tube ${i+1} of ${results.length}...`);
+    await new Promise(r=>setTimeout(r,0));
+  }
+
+  setProgress(100,'Done.');
+  btn.disabled=false;
+  document.getElementById('view-adjust').style.display='none';
+  document.getElementById('adjust-hint').style.display='none';
+  document.getElementById('view-tabs').style.display='flex';
+  renderGrid();
+}
+
+// ── Tab switching ─────────────────────────────────────
+const ALL_VIEWS = ['glassware','glass','background','tape','neartape','outertape','compare','opacity','allresults','info'];
+let activeTab='glassware';
+
+function switchTab(tab){
+  activeTab = tab;
+  // Update flat tab buttons
+  document.querySelectorAll('.vtab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  // Update dropdown button: active if any sample tab selected
+  const sampleTabs = ['glass','background','tape','neartape','outertape'];
+  const dropBtn = document.getElementById('samples-dropdown-btn');
+  dropBtn.classList.toggle('active', sampleTabs.includes(tab));
+  // Update dropdown items
+  document.querySelectorAll('.samples-dropdown-item').forEach(it=>it.classList.toggle('active', it.dataset.tab===tab));
+  // Show/hide views
+  ALL_VIEWS.forEach(v=>{
+    document.getElementById('view-'+v).style.display = v===tab ? '' : 'none';
+  });
+  // Close dropdown
+  document.getElementById('samples-dropdown-menu').classList.remove('open');
+}
+
+// Flat tab clicks
+document.addEventListener('click', e=>{
+  const btn = e.target.closest('.vtab');
+  if(btn && btn.dataset.tab) { switchTab(btn.dataset.tab); return; }
+
+  // Dropdown toggle
+  if(e.target.closest('#samples-dropdown-btn')){
+    document.getElementById('samples-dropdown-menu').classList.toggle('open');
+    return;
+  }
+  // Dropdown item click
+  const item = e.target.closest('.samples-dropdown-item');
+  if(item && item.dataset.tab){ switchTab(item.dataset.tab); return; }
+
+  // Click outside dropdown — close it
+  if(!e.target.closest('#samples-dropdown')){
+    document.getElementById('samples-dropdown-menu').classList.remove('open');
+  }
+});
+
+// ── Helper: build a sampled result card ───────────────
+// mode: 'glass' | 'background' | 'tape' | 'neartape'
+function buildCard(r, mode){
+  const cfg = {
+    glass:    { dots: [r.samples,   null,       null,         null,              null                ], rgb: r.medianRgb,         label: 'glass'    },
+    background:{dots:[null,         r.bgSamples,null,         null,              null                ], rgb: r.bgMedianRgb,       label: 'background'},
+    tape:     { dots: [null,        null,       r.tapeSamples,null,              null                ], rgb: r.tapeMedianRgb,     label: 'tape'     },
+    neartape: { dots: [null,        null,       null,         r.nearTapeSamples, null                ], rgb: r.nearTapeMedianRgb, label: 'adjacent' },
+    outertape:{ dots: [null,        null,       null,         null,              r.outerTapeSamples  ], rgb: r.outerTapeMedianRgb,label: 'outer tape'},
+  }[mode];
+
+  const wrapper=document.createElement('div');
+  wrapper.style.cssText='display:flex;flex-direction:column;gap:4px;';
+  const card=document.createElement('div');card.className='tube-card';
+  const wrap=document.createElement('div');wrap.className='tube-img-wrap';
+
+  const base=document.createElement('canvas');
+  base.width=r.w;base.height=r.h;
+  base.style.cssText='display:block;width:100%;height:auto;';
+  base.getContext('2d').drawImage(r.crop,0,0);
+  wrap.appendChild(base);
+
+  const [d0,d1,d2,d3,d4]=cfg.dots;
+  const over=document.createElement('canvas');
+  over.className='tube-overlay';
+  drawBorder(over,r.w,r.h,r.glassL,r.glassR,r.borderTop,r.borderBot,r.stripTop,r.stripBot,d0,d1,d2,d3,d4);
+  wrap.appendChild(over);
+
+  const hit=document.createElement('canvas');
+  hit.width=r.w; hit.height=r.h;
+  hit.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;';
+  wrap.appendChild(hit);
+  makeDraggable(hit, over, r, ()=>{
+    drawBorder(over,r.w,r.h,r.glassL,r.glassR,r.borderTop,r.borderBot,r.stripTop,r.stripBot,d0,d1,d2,d3,d4);
+  });
+
+  card.appendChild(wrap);
+  const lbl=makeLabel(r);card.appendChild(lbl);
+  card.addEventListener('click',()=>showDetail(r));
+  wrapper.appendChild(card);
+
+  const rgb=cfg.rgb||[128,128,128];
+  const [mr,mg,mb]=rgb;
+  const swatchWrap=document.createElement('div');
+  swatchWrap.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 6px;background:var(--surface);border:1.5px solid var(--border);border-radius:6px;';
+  const swatch=document.createElement('div');
+  swatch.style.cssText=`width:28px;height:28px;border-radius:4px;flex-shrink:0;background:rgb(${mr},${mg},${mb});border:1px solid rgba(0,0,0,.12);`;
+  const swatchLbl=document.createElement('div');
+  swatchLbl.style.cssText='font-size:9px;font-family:"DM Mono",monospace;color:var(--text-2);line-height:1.4;';
+  swatchLbl.innerHTML=`${mr},${mg},${mb}<br><span style="color:var(--text);font-weight:600;">${cfg.label}</span>`;
+  swatchWrap.appendChild(swatch);swatchWrap.appendChild(swatchLbl);
+  wrapper.appendChild(swatchWrap);
+  return wrapper;
+}
+
+// ── Editable label ────────────────────────────────────
+// Creates a contenteditable label div. Editing updates r.label live
+// so all comparison tabs and the detail panel reflect the new name.
+function makeLabel(r){
+  const lbl=document.createElement('div');
+  lbl.className='tube-label';
+  lbl.contentEditable='true';
+  lbl.spellcheck=false;
+  lbl.textContent=r.label;
+  // Prevent card click from firing when user clicks label to edit
+  lbl.addEventListener('click', e=>e.stopPropagation());
+  // Save on blur or Enter
+  function save(){
+    const val=lbl.textContent.trim();
+    if(val) r.label=val; else lbl.textContent=r.label; // revert if empty
+  }
+  lbl.addEventListener('blur', save);
+  lbl.addEventListener('keydown', e=>{
+    if(e.key==='Enter'){ e.preventDefault(); lbl.blur(); }
+    if(e.key==='Escape'){ lbl.textContent=r.label; lbl.blur(); }
+  });
+  return lbl;
+}
+
+// ── Varnish deposit severity scale ───────────────────
+// Thresholds scaled per score type so equivalent physical severity
+// maps to the same band regardless of score metric.
+//
+// Color:    Good 0–12  / Moderate 13–25 / Poor 26–50 / Extremely Poor 51–100
+// Opacity:  Good 0–18  / Moderate 19–37 / Poor 38–75 / Extremely Poor 76–100
+// Combined: Good 0–18  / Moderate 19–31 / Poor 32–50 / Extremely Poor 51–100
+//
+// The colour and label palette:
+//   Good           #27ae60  green
+//   Moderate       #f1c40f  yellow
+//   Poor           #e67e22  orange
+//   Extremely Poor #c0392b  deep red
+
+const SCORE_BANDS = {
+  color:    [25, 50, 75],   // Good ≤25 / Moderate 26–50 / Poor 51–75 / Ext.Poor >75
+  opacity:  [25, 50, 75],   // Good ≤25 / Moderate 26–50 / Poor 51–75 / Ext.Poor >75
+  combined: [25, 50, 75],   // Good ≤25 / Moderate 26–50 / Poor 51–75 / Ext.Poor >75
+};
+const BAND_COLORS = ['#27ae60','#f1c40f','#e67e22','#c0392b'];
+const BAND_LABELS = ['Good','Moderate','Poor','Extremely Poor'];
+
+function scoreColor(s, type='combined'){
+  const [b1,b2,b3] = SCORE_BANDS[type] || SCORE_BANDS.combined;
+  if(s <= b1) return BAND_COLORS[0];
+  if(s <= b2) return BAND_COLORS[1];
+  if(s <= b3) return BAND_COLORS[2];
+  return BAND_COLORS[3];
+}
+function scoreLabel(s, type='combined'){
+  const [b1,b2,b3] = SCORE_BANDS[type] || SCORE_BANDS.combined;
+  if(s <= b1) return BAND_LABELS[0];
+  if(s <= b2) return BAND_LABELS[1];
+  if(s <= b3) return BAND_LABELS[2];
+  return BAND_LABELS[3];
+}
+
+// yellownessPenalty: adds extra points when the glass has a genuine yellow tint.
+// Raw yellowness = (R + G - 2B) / (R + G + B), range 0–1.
+// A deadband of 0.15 means subtle warm casts are ignored — only glass that is
+// clearly yellow clears the threshold. Above the deadband the value is remapped
+// 0→1 so the full penalty range is still available for genuinely yellow tubes.
+// penalty = remappedYellowness × 120 × (1 - colorScore/100)²
+function yellownessPenalty(rgb, colorScore){
+  const [r,g,b] = rgb;
+  const sum = r + g + b;
+  if(sum < 10) return 0;
+  const rawYellow = Math.max(0, (r + g - 2*b) / sum);
+  const DEADBAND = 0.15;
+  if(rawYellow < DEADBAND) return 0;
+  const yellowness = (rawYellow - DEADBAND) / (1 - DEADBAND);
+  const falloff = Math.pow(1 - colorScore/100, 2);
+  return yellowness * 84 * falloff;
+}
+
+// chromaDist: measures hue/color shift between two RGB values, ignoring brightness.
+// Converts each pixel to normalized chromaticity (r/sum, g/sum) and returns
+// the Euclidean distance between those ratios × 100 for a 0–100-ish scale.
+// A yellow pixel on a grey background has high chromaDist.
+// A dark yellow pixel on a lighter yellow background has low chromaDist —
+// same hue, just different brightness, which we deliberately ignore.
+function chromaDist(rgb1, rgb2){
+  const s1 = rgb1[0]+rgb1[1]+rgb1[2]; if(s1 < 10) return 0;
+  const s2 = rgb2[0]+rgb2[1]+rgb2[2]; if(s2 < 10) return 0;
+  const dr = rgb1[0]/s1 - rgb2[0]/s2;
+  const dg = rgb1[1]/s1 - rgb2[1]/s2;
+  // blue is redundant (r+g+b=1) but including it gives a smoother metric
+  const db = rgb1[2]/s1 - rgb2[2]/s2;
+  return Math.sqrt(dr*dr + dg*dg + db*db) * 100;
+}
+
+// hotspotPenalty: same gap logic as before but uses chromaticity distance
+// instead of RGB Euclidean distance. This catches yellow varnish on a clear
+// tube (different hue from background) but ignores darker yellow on a yellow
+// tube (same hue as background, just different brightness).
+// gap = top10chromaMean - medianChromaDist, normalised 0–100 (max chroma gap ~0.82)
+// penalty = gap × (1 - colorScore/100)⁶ × 0.6, capped at 15.
+function hotspotPenalty(samples, bgRgb, maxDynamic, colorScore){
+  if(!samples || samples.length < 10) return 0;
+  const CHROMA_MAX = 82; // theoretical max chromaDist (e.g. pure red vs pure blue)
+  const cdists = samples.map(s => chromaDist([s.r, s.g, s.b], bgRgb));
+  cdists.sort((a,b) => b - a);
+  const top10mean = cdists.slice(0, 10).reduce((s,v) => s+v, 0) / 10;
+  const sorted = [...cdists].sort((a,b) => a-b);
+  const medianCDist = sorted[Math.floor(sorted.length / 2)];
+  const gap = Math.max(0, top10mean - medianCDist);
+  const normalisedGap = Math.min(100, gap / CHROMA_MAX * 100);
+  const falloff = Math.pow(1 - colorScore / 100, 6);
+  return Math.min(20, normalisedGap * falloff * 2.5);
+}
+
+// colorRescale: piecewise linear map that stretches the raw 1–30 color score
+// range into the full 0–100 display scale with band boundaries at 25/50/75.
+// Old band edges → new band edges: 0→0, 10→25, 20→50, 30→75, 100→100.
+// Scores above 30 continue linearly to 100 (slope 25/70 ≈ 0.36 per point).
+function colorRescale(x){
+  if(x <= 0)  return 0;
+  if(x <= 10) return x * 2.5;               // 0–10  → 0–25
+  if(x <= 20) return 25 + (x - 10) * 2.5;  // 10–20 → 25–50
+  if(x <= 30) return 50 + (x - 20) * 2.5;  // 20–30 → 50–75
+  return Math.min(100, 75 + (x - 30) * (25/70)); // 30–100 → 75–100
+}
+
+// opacityRescale: piecewise linear map stretching raw opacity band edges
+// 0→0, 10→25, 25→50, 50→75, 100→100.
+function opacityRescale(x){
+  if(x <= 0)  return 0;
+  if(x <= 10) return x * 2.5;                      // 0–10  → 0–25
+  if(x <= 25) return 25 + (x - 10) * (25/15);      // 10–25 → 25–50
+  if(x <= 50) return 50 + (x - 25) * (25/25);      // 25–50 → 50–75
+  return Math.min(100, 75 + (x - 50) * (25/50));   // 50–100 → 75–100
+}
+
+// ── Band threshold slider (snap to 5) ────────────────
+// Three dots on a 4-segment coloured track. Each dot snaps to multiples of 5.
+// Dots can pass each other freely. Updates SCORE_BANDS[type] live.
+function makeBandSlider(type, rerenderFn){
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'margin-bottom:18px;user-select:none;';
+
+  // Outer row: 0 label | track | 100 label
+  const outerRow = document.createElement('div');
+  outerRow.style.cssText = 'display:flex;align-items:center;gap:6px;';
+
+  const lbl0 = document.createElement('span');
+  lbl0.style.cssText = 'font-size:10px;font-weight:700;font-family:\'DM Mono\',monospace;color:var(--text-2);flex-shrink:0;';
+  lbl0.textContent = '0';
+
+  const trackWrap = document.createElement('div');
+  trackWrap.style.cssText = 'position:relative;height:56px;flex:1;overflow:visible;';
+
+  const lbl100 = document.createElement('span');
+  lbl100.style.cssText = 'font-size:10px;font-weight:700;font-family:\'DM Mono\',monospace;color:var(--text-2);flex-shrink:0;';
+  lbl100.textContent = '100';
+
+  outerRow.appendChild(lbl0);
+  outerRow.appendChild(trackWrap);
+  outerRow.appendChild(lbl100);
+  wrapper.appendChild(outerRow);
+
+  const track = document.createElement('div');
+  track.style.cssText = 'position:absolute;top:21px;left:0;right:0;height:6px;border-radius:3px;overflow:hidden;display:flex;';
+  const segs = BAND_COLORS.map(c => {
+    const s = document.createElement('div');
+    s.style.cssText = `height:100%;background:${c};`;
+    track.appendChild(s);
+    return s;
+  });
+  trackWrap.appendChild(track);
+
+  // Tick marks inside trackWrap so they align perfectly with the track
+  for(let v=0; v<=100; v+=5){
+    const isMajor = v%25===0;
+    const tick = document.createElement('div');
+    tick.style.cssText = `position:absolute;left:${v}%;top:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:1px;`;
+    const line = document.createElement('div');
+    line.style.cssText = `width:1.5px;height:${isMajor?8:5}px;background:var(--text);opacity:${isMajor?0.5:0.22};`;
+    tick.appendChild(line);
+    if(isMajor){
+      const lbl = document.createElement('div');
+      lbl.style.cssText = 'font-size:9px;font-family:\'DM Mono\',monospace;color:var(--text-2);line-height:1;margin-top:1px;';
+      lbl.textContent = v;
+      tick.appendChild(lbl);
+    }
+    trackWrap.appendChild(tick);
+  }
+
+  // Three dots, each with its own tooltip
+  const dots = [0,1,2].map(i => {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:absolute;top:21px;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;background:#ddd;border:2px solid #888;cursor:grab;box-shadow:0 1px 3px rgba(0,0,0,.3);z-index:5;overflow:visible;';
+    const t = document.createElement('div');
+    t.style.cssText = 'position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;font-size:11px;font-weight:700;font-family:\'DM Mono\',monospace;padding:2px 7px;border-radius:4px;pointer-events:none;white-space:nowrap;display:none;z-index:20;';
+    d.appendChild(t);
+    trackWrap.appendChild(d);
+    return d;
+  });
+
+  function updateVisuals(){
+    const vals = SCORE_BANDS[type];
+    const edges = [0, ...vals, 100];
+    for(let i=0;i<4;i++) segs[i].style.width = Math.max(0, edges[i+1]-edges[i]) + '%';
+    vals.forEach((v,i) => dots[i].style.left = v + '%');
+  }
+
+  let dragging = false;
+
+  function startDrag(dotIdx, e){
+    e.preventDefault();
+    e.stopPropagation();
+    dragging = true;
+    const rect = trackWrap.getBoundingClientRect();
+    const tip = dots[dotIdx].querySelector('div');
+    tip.style.display = 'block';
+    dots[dotIdx].style.cursor = 'grabbing';
+
+    function onMove(ev){
+      const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      const rawPct = Math.max(0, Math.min(100, (clientX - rect.left) / rect.width * 100));
+      const snapped = Math.round(rawPct / 5) * 5;
+      const bands = [...SCORE_BANDS[type]];
+      bands[dotIdx] = snapped;
+      SCORE_BANDS[type] = bands;
+      updateVisuals();
+      tip.textContent = snapped;
+      rerenderFn();
+    }
+
+    function onUp(){
+      tip.style.display = 'none';
+      dots[dotIdx].style.cursor = 'grab';
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onUp);
+      setTimeout(()=>{ dragging = false; }, 0);
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    document.addEventListener('touchmove', onMove, {passive:false});
+    document.addEventListener('touchend', onUp);
+  }
+
+  dots.forEach((d,i) => {
+    d.addEventListener('mousedown', e => { e.stopPropagation(); startDrag(i, e); });
+    d.addEventListener('touchstart', e => { e.stopPropagation(); startDrag(i, e); }, {passive:false});
+    d.addEventListener('click', e => {
+      e.stopPropagation();
+      if(dragging) return;
+      const tip = d.querySelector('div');
+      tip.textContent = SCORE_BANDS[type][i];
+      tip.style.display = 'block';
+      setTimeout(()=>tip.style.display='none', 1500);
+    });
+  });
+
+  wrapper.addEventListener('click', e => e.stopPropagation());
+  wrapper.addEventListener('mousedown', e => e.stopPropagation());
+  wrapper.addEventListener('touchstart', e => e.stopPropagation(), {passive:true});
+
+  updateVisuals();
+  return wrapper;
+}
+
+// ── Weight slider ─────────────────────────────────────
+// Single-dot slider controlling color vs opacity weight in the combined score.
+// Snaps to 5% increments. Default: 25% color / 75% opacity.
+let colorWeight = 0.25; // global, used by tubeScores and detail panel
+let yellowPenaltyOn = true;  // toggle for yellowness penalty on color tab
+let hotspotPenaltyOn = true; // toggle for hotspot penalty on color tab
+
+function makeWeightSlider(rerenderFn){
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'margin-bottom:18px;user-select:none;';
+
+  // Label row
+  const labelRow = document.createElement('div');
+  labelRow.style.cssText = 'display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--text-2);margin-bottom:6px;font-family:\'DM Mono\',monospace;';
+  const leftLbl  = document.createElement('span');
+  const rightLbl = document.createElement('span');
+  labelRow.appendChild(leftLbl);
+  labelRow.appendChild(rightLbl);
+  wrapper.appendChild(labelRow);
+
+  function updateLabels(){
+    const cp = Math.round(colorWeight * 100);
+    const op = 100 - cp;
+    leftLbl.textContent  = `Color ${cp}%`;
+    rightLbl.textContent = `Opacity ${op}%`;
+  }
+
+  const outerRow2 = document.createElement('div');
+  outerRow2.style.cssText = 'display:flex;align-items:center;gap:6px;';
+  const wlbl0 = document.createElement('span');
+  wlbl0.style.cssText = 'font-size:10px;font-weight:700;font-family:\'DM Mono\',monospace;color:var(--text-2);flex-shrink:0;';
+  wlbl0.textContent = '0';
+  const wlbl100 = document.createElement('span');
+  wlbl100.style.cssText = 'font-size:10px;font-weight:700;font-family:\'DM Mono\',monospace;color:var(--text-2);flex-shrink:0;';
+  wlbl100.textContent = '100';
+
+  const trackWrap = document.createElement('div');
+  trackWrap.style.cssText = 'position:relative;height:56px;flex:1;overflow:visible;';
+
+  // Two-segment track: color (blue) | opacity (teal)
+  const track = document.createElement('div');
+  track.style.cssText = 'position:absolute;top:21px;left:0;right:0;height:6px;border-radius:3px;overflow:hidden;display:flex;';
+  const segColor   = document.createElement('div');
+  segColor.style.cssText   = 'height:100%;background:#3b7dd8;';
+  const segOpacity = document.createElement('div');
+  segOpacity.style.cssText = 'height:100%;background:#27ae60;flex:1;';
+  track.appendChild(segColor);
+  track.appendChild(segOpacity);
+  trackWrap.appendChild(track);
+
+  outerRow2.appendChild(wlbl0);
+  outerRow2.appendChild(trackWrap);
+  outerRow2.appendChild(wlbl100);
+  wrapper.appendChild(outerRow2);
+
+  // Tick marks + labels
+  // Tick marks inside trackWrap — aligned with track at 0..100%
+  for(let v=0; v<=100; v+=5){
+    const isMajor = v%25===0;
+    const tick = document.createElement('div');
+    tick.style.cssText = `position:absolute;left:${v}%;top:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:1px;`;
+    const line = document.createElement('div');
+    line.style.cssText = `width:1.5px;height:${isMajor?8:5}px;background:var(--text);opacity:${isMajor?0.5:0.22};`;
+    tick.appendChild(line);
+    if(isMajor){
+      const lbl = document.createElement('div');
+      lbl.style.cssText = 'font-size:9px;font-family:\'DM Mono\',monospace;color:var(--text-2);line-height:1;margin-top:1px;';
+      lbl.textContent = v;
+      tick.appendChild(lbl);
+    }
+    trackWrap.appendChild(tick);
+  }
+
+  // Single dot
+  const dot = document.createElement('div');
+  dot.style.cssText = 'position:absolute;top:21px;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:#fff;border:2.5px solid #555;cursor:grab;box-shadow:0 1px 4px rgba(0,0,0,.35);z-index:5;overflow:visible;';
+
+  // Tooltip inside dot
+  const tip = document.createElement('div');
+  tip.style.cssText = 'position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;font-size:11px;font-weight:700;font-family:\'DM Mono\',monospace;padding:2px 7px;border-radius:4px;pointer-events:none;white-space:nowrap;display:none;z-index:20;';
+  dot.appendChild(tip);
+  trackWrap.appendChild(dot);
+
+  function updateVisuals(){
+    const cp = Math.round(colorWeight * 100);
+    segColor.style.width = cp + '%';
+    dot.style.left = cp + '%';
+    updateLabels();
+  }
+
+  let dragging = false;
+
+  function startDrag(e){
+    e.preventDefault();
+    e.stopPropagation();
+    dragging = true;
+    const rect = trackWrap.getBoundingClientRect();
+    tip.style.display = 'block';
+    dot.style.cursor = 'grabbing';
+
+    function onMove(ev){
+      const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      const rawPct = Math.max(0, Math.min(100, (clientX - rect.left) / rect.width * 100));
+      // Snap to 5% increments
+      const snapped = Math.round(rawPct / 5) * 5;
+      colorWeight = snapped / 100;
+      updateVisuals();
+      tip.textContent = `${snapped}% color / ${100-snapped}% opacity`;
+      rerenderFn();
+    }
+
+    function onUp(){
+      tip.style.display = 'none';
+      dot.style.cursor = 'grab';
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onUp);
+      setTimeout(()=>{ dragging = false; }, 0);
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    document.addEventListener('touchmove', onMove, {passive:false});
+    document.addEventListener('touchend', onUp);
+  }
+
+  dot.addEventListener('mousedown', e => { e.stopPropagation(); startDrag(e); });
+  dot.addEventListener('touchstart', e => { e.stopPropagation(); startDrag(e); }, {passive:false});
+  dot.addEventListener('click', e => {
+    e.stopPropagation();
+    if(dragging) return;
+    const cp = Math.round(colorWeight * 100);
+    tip.textContent = `${cp}% color / ${100-cp}% opacity`;
+    tip.style.display = 'block';
+    setTimeout(()=>tip.style.display='none', 1500);
+  });
+
+  wrapper.addEventListener('click', e => e.stopPropagation());
+  wrapper.addEventListener('mousedown', e => e.stopPropagation());
+  wrapper.addEventListener('touchstart', e => e.stopPropagation(), {passive:true});
+
+  updateVisuals();
+  return wrapper;
+}
+
+// ── Render all result views ────────────────────────────
+function renderGrid(switchToGlassware=true){
+  // Glassware view — plain crop, no overlay, no swatch
+  const gwGrid=document.getElementById('glassware-grid');gwGrid.innerHTML='';
+  results.forEach(r=>{
+    const card=document.createElement('div');card.className='tube-card';
+    const wrap=document.createElement('div');wrap.className='tube-img-wrap';
+    const base=document.createElement('canvas');
+    base.width=r.w;base.height=r.h;
+    base.style.cssText='display:block;width:100%;height:auto;';
+    base.getContext('2d').drawImage(r.crop,0,0);
+    wrap.appendChild(base);
+    card.appendChild(wrap);
+    const lbl=makeLabel(r);card.appendChild(lbl);
+    card.addEventListener('click',()=>showDetail(r));
+    gwGrid.appendChild(card);
+  });
+
+  const glassGrid=document.getElementById('tube-grid');glassGrid.innerHTML='';
+  results.forEach(r=>glassGrid.appendChild(buildCard(r,'glass')));
+
+  const bgGrid=document.getElementById('bg-grid');bgGrid.innerHTML='';
+  results.forEach(r=>bgGrid.appendChild(buildCard(r,'background')));
+
+  const tapeGrid=document.getElementById('tape-grid');tapeGrid.innerHTML='';
+  results.forEach(r=>tapeGrid.appendChild(buildCard(r,'tape')));
+
+  const nearTapeGrid=document.getElementById('neartape-grid');nearTapeGrid.innerHTML='';
+  results.forEach(r=>nearTapeGrid.appendChild(buildCard(r,'neartape')));
+
+  const outerTapeGrid=document.getElementById('outertape-grid');outerTapeGrid.innerHTML='';
+  results.forEach(r=>outerTapeGrid.appendChild(buildCard(r,'outertape')));
+
+  if(switchToGlassware) switchTab('glassware');
+
+  // Color comparison — sorted highest color score first, using full final colorScore
+  const colorScoreable = results.filter(r => r.medianRgb && r.bgMedianRgb && r.outerTapeMedianRgb && r.samples);
+  const colorSorted = [...colorScoreable].sort((a,b) => tubeScores(b).colorScore - tubeScores(a).colorScore);
+  const compareGrid=document.getElementById('compare-grid');compareGrid.innerHTML='';
+
+  const colorNote=document.createElement('div');
+  colorNote.style.cssText='font-size:11px;color:var(--text-2);margin-bottom:16px;padding:8px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;line-height:1.5;';
+  colorNote.innerHTML='<strong>Color Score</strong> (0–100, higher = more color shift from varnish deposits)<br>Compares the glass median color vs the background color. Includes yellowness and hotspot penalties. Normalized against background→outer tape range. Sorted highest → lowest.';
+  compareGrid.appendChild(colorNote);
+
+  // Penalty toggles — one per penalty
+  const toggleRow=document.createElement('div');
+  toggleRow.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;';
+
+  function makeToggleBtn(label, getOn, setOn){
+    const btn=document.createElement('button');
+    function update(){
+      const on = getOn();
+      btn.textContent = `${label}: ${on?'ON':'OFF'}`;
+      btn.style.cssText = `font-size:11px;font-weight:700;padding:5px 12px;border-radius:6px;cursor:pointer;border:1.5px solid ${on?'var(--blue)':'var(--border)'};background:${on?'var(--blue)':'transparent'};color:${on?'#fff':'var(--text-2)'};`;
+    }
+    update();
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      setOn(!getOn());
+      update();
+      renderGrid(false);
+    });
+    return btn;
+  }
+
+  toggleRow.appendChild(makeToggleBtn('Yellowness Penalty', ()=>yellowPenaltyOn, v=>{ yellowPenaltyOn=v; }));
+  toggleRow.appendChild(makeToggleBtn('Hotspot Penalty',    ()=>hotspotPenaltyOn, v=>{ hotspotPenaltyOn=v; }));
+  const toggleNote=document.createElement('span');
+  toggleNote.style.cssText='font-size:10px;color:var(--text-2);';
+  toggleNote.textContent='Turn off to see scores without each adjustment.';
+  toggleRow.appendChild(toggleNote);
+  compareGrid.appendChild(toggleRow);
+
+  const colorBandLbl = document.createElement('div');
+  colorBandLbl.style.cssText = 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-2);margin-bottom:4px;';
+  colorBandLbl.textContent = 'Category Scoring';
+  compareGrid.appendChild(colorBandLbl);
+  compareGrid.appendChild(makeBandSlider('color', ()=>renderGrid(false)));
+
+  colorSorted.forEach((r,i)=>{
+    const {colorScore: score} = tubeScores(r);
+    // Always compute full-penalty score for delta reference
+    const maxDyn = Math.max(1, colorDist(r.bgMedianRgb, r.outerTapeMedianRgb));
+    const rawC   = Math.min(100, colorDist(r.medianRgb, r.bgMedianRgb) / maxDyn * 100);
+    const yP     = yellownessPenalty(r.medianRgb, rawC);
+    const colorNH= Math.min(100, rawC + yP);
+    const hP     = hotspotPenalty(r.samples, r.bgMedianRgb, maxDyn, colorNH);
+    const fullScore = colorRescale(Math.min(100, colorNH + hP));
+    const baseScore = colorRescale(rawC);
+    const displayScore = score;
+    // Delta always against full-penalty score so turning either or both off
+    // always shows the difference from the fully penalised value
+    const delta = Math.round(displayScore) - Math.round(fullScore);
+    const someOff = !yellowPenaltyOn || !hotspotPenaltyOn;
+    const [gr,gg,gb]=r.medianRgb,[br,bg2,bb]=r.bgMedianRgb;
+    const sc = scoreColor(Math.round(displayScore),'color');
+    const sl = scoreLabel(Math.round(displayScore),'color');
+    const deltaStr = someOff && delta !== 0
+      ? `<span style="font-size:11px;font-family:'DM Mono',monospace;color:#e67e22;margin-left:4px;">(${delta >= 0 ? '+' : ''}${delta})</span>`
+      : '';
+    const row=document.createElement('div');row.className='compare-row';
+    row.innerHTML=`
+      <div class="compare-rank">${i+1}</div>
+      <div class="compare-inner">
+        <div class="compare-swatches">
+          <div class="compare-swatch" style="background:rgb(${gr},${gg},${gb});" title="Glass median"></div>
+          <span class="compare-arrow">→</span>
+          <div class="compare-swatch" style="background:rgb(${br},${bg2},${bb});" title="Background median"></div>
+        </div>
+        <div class="compare-info">
+          <div class="compare-label">${r.label}</div>
+          <div class="compare-rgb">glass&nbsp;${gr},${gg},${gb} &nbsp;·&nbsp; bg&nbsp;${br},${bg2},${bb}</div>
+        </div>
+        <div class="diff-bar-wrap"><div class="diff-bar" style="width:${Math.round(displayScore)}%;background:${sc}"></div></div>
+      </div>
+      <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;">
+        <div style="display:flex;align-items:baseline;gap:2px;">
+          <div class="compare-diff" style="color:${sc};font-size:16px;">${Math.round(displayScore)}</div>${deltaStr}
+        </div>
+        <div style="font-size:9px;font-weight:700;color:${sc};letter-spacing:.5px;text-transform:uppercase;">${sl}</div>
+      </div>`;
+    row.addEventListener('click',()=>showDetail(r));
+    compareGrid.appendChild(row);
+  });
+
+  // ── Shared scoring function ───────────────────────────
+  const scoreable = results.filter(r =>
+    r.medianRgb && r.bgMedianRgb && r.nearTapeMedianRgb &&
+    r.tapeMedianRgb && r.outerTapeMedianRgb && r.stripTop>=0
+  );
+
+  // opacityTransform: applies 0.000001 * x^4 curve to the raw 0-100 opacity score.
+  // Keeps low-moderate scores compressed near zero and amplifies only the upper end.
+  // At x=100 the output is exactly 100; at x=50 it is ~6.
+  function opacityTransform(x){ return Math.min(100, 0.000001 * Math.pow(x, 4)); }
+
+  function tubeScores(r){
+    const maxDynamic = Math.max(1, colorDist(r.bgMedianRgb, r.outerTapeMedianRgb));
+    const rawColor     = Math.min(100, colorDist(r.medianRgb, r.bgMedianRgb) / maxDynamic * 100);
+    const yPenalty     = yellowPenaltyOn ? yellownessPenalty(r.medianRgb, rawColor) : 0;
+    const colorScoreNoHotspot = Math.min(100, rawColor + yPenalty);
+    const hPenalty     = hotspotPenaltyOn ? hotspotPenalty(r.samples, r.bgMedianRgb, maxDynamic, colorScoreNoHotspot) : 0;
+    const colorScore   = colorRescale(Math.min(100, colorScoreNoHotspot + hPenalty));
+    const rawOpacity   = Math.min(100, (1 - colorDist(r.nearTapeMedianRgb, r.tapeMedianRgb) / maxDynamic) * 100);
+    const opacityScore = opacityRescale(opacityTransform(rawOpacity));
+    const combined     = colorWeight * colorScore + (1 - colorWeight) * opacityScore;
+    return {colorScore, opacityScore, combined, maxDynamic};
+  }
+
+  // ── Opacity tab — opacity score only ─────────────────
+  const opacitySorted = [...scoreable].sort((a,b) => tubeScores(b).opacityScore - tubeScores(a).opacityScore);
+  const opacityGrid=document.getElementById('opacity-grid');opacityGrid.innerHTML='';
+
+  const opNote=document.createElement('div');
+  opNote.style.cssText='font-size:11px;color:var(--text-2);margin-bottom:16px;padding:8px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;line-height:1.5;';
+  opNote.innerHTML='<strong>Opacity Score</strong> (0–100, higher = more varnish deposit obscuring the tape)<br>Compares the adjacent glass color (10px above/below tape) vs the inner tape color. Normalized against background→outer tape range. Sorted highest → lowest.';
+  opacityGrid.appendChild(opNote);
+
+  const opBandLbl = document.createElement('div');
+  opBandLbl.style.cssText = 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-2);margin-bottom:4px;';
+  opBandLbl.textContent = 'Category Scoring';
+  opacityGrid.appendChild(opBandLbl);
+  opacityGrid.appendChild(makeBandSlider('opacity', ()=>renderGrid(false)));
+
+  opacitySorted.forEach((r,i)=>{
+    const {opacityScore, maxDynamic} = tubeScores(r);
+    const [nr,ng,nb]=r.nearTapeMedianRgb,[tr2,tg2,tb2]=r.tapeMedianRgb;
+    const sc = scoreColor(Math.round(opacityScore),'opacity'); const sl = scoreLabel(Math.round(opacityScore),'opacity');
+    const row=document.createElement('div');row.className='compare-row';
+    row.innerHTML=`
+      <div class="compare-rank">${i+1}</div>
+      <div class="compare-inner">
+        <div class="compare-swatches">
+          <div class="compare-swatch" style="background:rgb(${nr},${ng},${nb});border:1.5px solid rgba(0,0,0,.15);" title="Adjacent glass"></div>
+          <span class="compare-arrow">↔</span>
+          <div class="compare-swatch" style="background:rgb(${tr2},${tg2},${tb2});border:1.5px solid rgba(52,94,158,.5);" title="Inner tape"></div>
+        </div>
+        <div class="compare-info">
+          <div class="compare-label">${r.label}</div>
+          <div class="compare-rgb">adjacent&nbsp;${nr},${ng},${nb} &nbsp;·&nbsp; <span style="color:#234083">tape</span>&nbsp;${tr2},${tg2},${tb2}</div>
+        </div>
+        <div class="diff-bar-wrap"><div class="diff-bar" style="width:${Math.round(opacityScore)}%;background:${sc}"></div></div>
+      </div>
+      <div style="text-align:right;"><div class="compare-diff" style="color:${sc};font-size:16px;">${Math.round(opacityScore)}</div><div style="font-size:9px;font-weight:700;color:${sc};letter-spacing:.5px;text-transform:uppercase;">${sl}</div></div>`;
+    row.addEventListener('click',()=>showDetail(r));
+    opacityGrid.appendChild(row);
+  });
+
+  // ── All Results tab — combined score, sorted highest first ────────────
+  const allSorted = [...scoreable].sort((a,b) => tubeScores(b).combined - tubeScores(a).combined);
+  const allGrid=document.getElementById('allresults-grid');allGrid.innerHTML='';
+
+  const allNote=document.createElement('div');
+  allNote.style.cssText='font-size:11px;color:var(--text-2);margin-bottom:16px;padding:8px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;line-height:1.5;';
+  allNote.innerHTML='<strong>Combined Varnish Score</strong> (0–100). Weighted average of Color + Opacity scores. Sorted highest (most varnish) → lowest.';
+  allGrid.appendChild(allNote);
+
+  const allBandLbl = document.createElement('div');
+  allBandLbl.style.cssText = 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-2);margin-bottom:4px;';
+  allBandLbl.textContent = 'Category Scoring';
+  allGrid.appendChild(allBandLbl);
+  allGrid.appendChild(makeBandSlider('combined', ()=>renderGrid(false)));
+
+  const allWeightLbl = document.createElement('div');
+  allWeightLbl.style.cssText = 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-2);margin-bottom:4px;margin-top:4px;';
+  allWeightLbl.textContent = 'Color / Opacity Weight';
+  allGrid.appendChild(allWeightLbl);
+  allGrid.appendChild(makeWeightSlider(()=>renderGrid(false)));
+
+  allSorted.forEach((r,i)=>{
+    const {colorScore, opacityScore, combined} = tubeScores(r);
+    const [gr,gg,gb]=r.medianRgb;
+    const sc = scoreColor(Math.round(combined),'combined'); const sl = scoreLabel(Math.round(combined),'combined');
+    const row=document.createElement('div');row.className='compare-row';
+    row.innerHTML=`
+      <div class="compare-rank">${i+1}</div>
+      <div class="compare-inner">
+        <div class="compare-swatches">
+          <div class="compare-swatch" style="background:rgb(${gr},${gg},${gb});border-color:rgba(255,20,147,.4);" title="Glass median"></div>
+        </div>
+        <div class="compare-info">
+          <div class="compare-label">${r.label}</div>
+          <div style="font-size:9px;font-family:'DM Mono',monospace;color:var(--text-2);">
+            color&nbsp;<b>${Math.round(colorScore)}</b> &nbsp;·&nbsp; opacity&nbsp;<b>${Math.round(opacityScore)}</b>
+          </div>
+        </div>
+        <div class="diff-bar-wrap"><div class="diff-bar" style="width:${Math.round(combined)}%;background:${sc}"></div></div>
+      </div>
+      <div style="text-align:right;"><div class="compare-diff" style="color:${sc};font-size:16px;">${Math.round(combined)}</div><div style="font-size:9px;font-weight:700;color:${sc};letter-spacing:.5px;text-transform:uppercase;">${sl}</div></div>`;
+    row.addEventListener('click',()=>showDetail(r));
+    allGrid.appendChild(row);
+  });
+}
+
+// ── Score calculation helper ───────────────────────────
+function calcScores(r){
+  if(!r.outerTapeMedianRgb || !r.bgMedianRgb || !r.nearTapeMedianRgb || !r.tapeMedianRgb) return null;
+  const maxDynamic  = Math.max(1, colorDist(r.bgMedianRgb, r.outerTapeMedianRgb));
+  const rawColor    = Math.min(100, colorDist(r.medianRgb, r.bgMedianRgb) / maxDynamic * 100);
+  const yPen        = yellownessPenalty(r.medianRgb, rawColor);
+  const colorNoHot  = Math.min(100, rawColor + yPen);
+  const hPen        = hotspotPenalty(r.samples, r.bgMedianRgb, maxDynamic, colorNoHot);
+  const colorScore  = colorRescale(Math.min(100, colorNoHot + hPen));
+  const rawOpacity  = Math.min(100, (1 - colorDist(r.nearTapeMedianRgb, r.tapeMedianRgb) / maxDynamic) * 100);
+  const opacityScore= opacityRescale(Math.min(100, 0.000001 * Math.pow(rawOpacity, 4)));
+  const combined    = colorWeight * colorScore + (1 - colorWeight) * opacityScore;
+  return {rawColor, yPen, hPen, colorScore, opacityScore, combined, maxDynamic};
+}
+
+function showDetail(r, compareWith){
+  currentDetail=r;
+  document.querySelectorAll('.tube-card').forEach((c,i)=>c.classList.toggle('selected',i===r.index-1));
+  const panel=document.getElementById('detail-panel');
+  const imgWrap=document.getElementById('detail-img-wrap');
+  const info=document.getElementById('detail-info');
+  panel.classList.add('show');
+  imgWrap.innerHTML='';
+  info.innerHTML='';
+
+  const isCompare = !!compareWith;
+
+  // ── Image(s) ──────────────────────────────────────────
+  function makeCanvas(tube){
+    const c=document.createElement('canvas');
+    c.width=tube.w; c.height=tube.h;
+    c.style.cssText='display:block;max-height:420px;width:auto;max-width:'+(isCompare?'160px':'220px')+';';
+    c.getContext('2d').drawImage(tube.crop,0,0);
+    return c;
+  }
+
+  if(isCompare){
+    imgWrap.style.cssText='display:flex;gap:16px;align-items:flex-start;';
+    const w1=document.createElement('div');w1.style.cssText='display:flex;flex-direction:column;align-items:center;gap:4px;';
+    w1.appendChild(makeCanvas(r));
+    const l1=document.createElement('div');l1.style.cssText='font-size:10px;font-weight:700;color:var(--text-2);text-align:center;';l1.textContent=r.label;
+    w1.appendChild(l1);
+    const w2=document.createElement('div');w2.style.cssText='display:flex;flex-direction:column;align-items:center;gap:4px;';
+    w2.appendChild(makeCanvas(compareWith));
+    const l2=document.createElement('div');l2.style.cssText='font-size:10px;font-weight:700;color:var(--text-2);text-align:center;';l2.textContent=compareWith.label;
+    w2.appendChild(l2);
+    imgWrap.appendChild(w1);
+    imgWrap.appendChild(w2);
+  } else {
+    imgWrap.style.cssText='';
+    imgWrap.appendChild(makeCanvas(r));
+  }
+
+  // ── Title + Compare button ─────────────────────────────
+  const titleRow=document.createElement('div');
+  titleRow.style.cssText='display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px;';
+  const title=document.createElement('div');
+  title.className='detail-title';
+  title.style.margin='0';
+  title.textContent = isCompare ? `${r.label}  vs  ${compareWith.label}` : r.label;
+  titleRow.appendChild(title);
+
+  if(!isCompare){
+    const cmpBtn=document.createElement('button');
+    cmpBtn.textContent='Compare ↔';
+    cmpBtn.style.cssText='font-size:14px;font-weight:700;padding:14px 32px;border-radius:8px;border:none;color:#fff;background:var(--blue);cursor:pointer;white-space:nowrap;flex-shrink:0;';
+    cmpBtn.addEventListener('click', e => { e.stopPropagation(); openComparePicker(r); });
+    titleRow.appendChild(cmpBtn);
+  } else {
+    const backBtn=document.createElement('button');
+    backBtn.textContent='✕ Close compare';
+    backBtn.style.cssText='font-size:11px;font-weight:700;padding:5px 12px;border-radius:6px;border:1.5px solid var(--border);color:var(--text-2);background:transparent;cursor:pointer;white-space:nowrap;flex-shrink:0;';
+    backBtn.addEventListener('click', e => { e.stopPropagation(); showDetail(r); });
+    titleRow.appendChild(backBtn);
+  }
+  info.appendChild(titleRow);
+
+  // ── Scores ─────────────────────────────────────────────
+  function scoreBlock(tube, highlight){
+    const s = calcScores(tube);
+    if(!s) return null;
+    const {rawColor, yPen, hPen, colorScore, opacityScore, combined} = s;
+    const sc = scoreColor(Math.round(combined),'combined');
+    const sl = scoreLabel(Math.round(combined),'combined');
+    const penStyle = v => v > 0 ? 'color:#e67e22;font-weight:700;' : 'color:var(--text-2);';
+    const penStr   = v => v > 0 ? `+${v.toFixed(1)}` : '—';
+    const wrap=document.createElement('div');
+    wrap.style.cssText='flex:1;min-width:0;';
+    if(highlight) wrap.style.cssText+='border-left:3px solid var(--blue);padding-left:12px;';
+    wrap.innerHTML=`
+      <div style="display:flex;gap:18px;margin-bottom:8px;">
+        <div>
+          <div style="font-size:9px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Color</div>
+          <div style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:var(--blue)">${Math.round(colorScore)}</div>
+          <div style="margin-top:5px;display:flex;flex-direction:column;gap:2px;">
+            <div style="font-size:9px;font-family:'DM Mono',monospace;"><span style="color:var(--text-2);">base </span><b>${rawColor.toFixed(1)}</b></div>
+            <div style="font-size:9px;font-family:'DM Mono',monospace;"><span style="color:var(--text-2);">yellow </span><span style="${penStyle(yPen)}">${penStr(yPen)}</span></div>
+            <div style="font-size:9px;font-family:'DM Mono',monospace;"><span style="color:var(--text-2);">hotspot </span><span style="${penStyle(hPen)}">${penStr(hPen)}</span></div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:9px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Opacity</div>
+          <div style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:var(--blue)">${Math.round(opacityScore)}</div>
+        </div>
+        <div>
+          <div style="font-size:9px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Combined</div>
+          <div style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:${sc}">${Math.round(combined)}</div>
+          <div style="font-size:9px;font-weight:700;color:${sc};text-transform:uppercase;letter-spacing:.5px;margin-top:2px">${sl}</div>
+        </div>
+      </div>
+      <div class="diff-bar-wrap" style="height:8px;"><div class="diff-bar" style="width:${Math.round(combined)}%;background:${sc}"></div></div>`;
+    return wrap;
+  }
+
+  if(isCompare){
+    // Delta row
+    const sA = calcScores(r);
+    const sB = calcScores(compareWith);
+    if(sA && sB){
+      const scoresRow=document.createElement('div');
+      scoresRow.style.cssText='display:flex;gap:16px;margin-bottom:16px;';
+      scoresRow.appendChild(scoreBlock(r, false));
+      const vsDiv=document.createElement('div');
+      vsDiv.style.cssText='display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 4px;';
+
+      function deltaEl(valA, valB){
+        const d = Math.round(valB) - Math.round(valA);
+        const el=document.createElement('div');
+        el.style.cssText='font-size:10px;font-weight:700;font-family:\'DM Mono\',monospace;text-align:center;';
+        el.style.color = d>0 ? '#e67e22' : d<0 ? '#27ae60' : 'var(--text-2)';
+        el.textContent = d>0 ? `+${d}` : d===0 ? '=' : `${d}`;
+        return el;
+      }
+
+      const dLabel=document.createElement('div');
+      dLabel.style.cssText='font-size:8px;color:var(--text-2);text-transform:uppercase;letter-spacing:.5px;';
+      dLabel.textContent='Δ';
+      vsDiv.appendChild(dLabel);
+      vsDiv.appendChild(deltaEl(sA.colorScore,   sB.colorScore));
+      vsDiv.appendChild(deltaEl(sA.opacityScore, sB.opacityScore));
+      vsDiv.appendChild(deltaEl(sA.combined,     sB.combined));
+      scoresRow.appendChild(vsDiv);
+      scoresRow.appendChild(scoreBlock(compareWith, true));
+      info.appendChild(scoresRow);
+    }
+  } else {
+    const sb = scoreBlock(r, false);
+    if(sb){ sb.style.marginBottom='14px'; info.appendChild(sb); }
+  }
+
+  // Swatches (primary tube only in single mode)
+  if(!isCompare && r.medianRgb){
+    const swatchRow=document.createElement('div');
+    swatchRow.style.cssText='display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;';
+    function mkSw(lbl,rgb){
+      if(!rgb) return document.createElement('span');
+      const[r2,g2,b2]=rgb;
+      const el=document.createElement('div');
+      el.style.cssText='display:flex;align-items:center;gap:8px;';
+      el.innerHTML=`
+        <div style="width:32px;height:32px;border-radius:6px;background:rgb(${r2},${g2},${b2});border:1.5px solid rgba(0,0,0,.15);flex-shrink:0"></div>
+        <div>
+          <div style="font-size:9px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">${lbl}</div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text)">${r2},${g2},${b2}</div>
+        </div>`;
+      return el;
+    }
+    swatchRow.appendChild(mkSw('Glass',       r.medianRgb));
+    swatchRow.appendChild(mkSw('Background',  r.bgMedianRgb));
+    swatchRow.appendChild(mkSw('Tape (inner)',r.tapeMedianRgb));
+    swatchRow.appendChild(mkSw('Adjacent',    r.nearTapeMedianRgb));
+    swatchRow.appendChild(mkSw('Tape (outer)',r.outerTapeMedianRgb));
+    info.appendChild(swatchRow);
+  }
+
+  const note=document.createElement('div');note.className='detail-note';
+  const varnishTxt=r.hasVarnish
+    ?`Varnish detected — fill line at ${Math.round(r.borderTop/r.h*100)}% from top.`
+    :`No significant varnish detected.`;
+  note.textContent=`${r.w}×${r.h}px  ·  ${varnishTxt}`;
+  info.appendChild(note);
+  panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ── Compare picker modal ───────────────────────────────
+function openComparePicker(primaryTube){
+  // Remove any existing picker
+  const old=document.getElementById('compare-picker-modal');
+  if(old) old.remove();
+
+  const modal=document.createElement('div');
+  modal.id='compare-picker-modal';
+  modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;display:flex;align-items:center;justify-content:center;';
+
+  const box=document.createElement('div');
+  box.style.cssText='background:var(--bg);border-radius:14px;padding:24px;max-width:700px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.4);';
+
+  const hdr=document.createElement('div');
+  hdr.style.cssText='display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;';
+  hdr.innerHTML=`<div style="font-size:15px;font-weight:700;">Compare <em>${primaryTube.label}</em> with…</div>`;
+  const closeBtn=document.createElement('button');
+  closeBtn.textContent='✕';
+  closeBtn.style.cssText='background:none;border:none;font-size:18px;cursor:pointer;color:var(--text-2);line-height:1;padding:0 4px;';
+  closeBtn.addEventListener('click',()=>modal.remove());
+  hdr.appendChild(closeBtn);
+  box.appendChild(hdr);
+
+  const grid=document.createElement('div');
+  grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;';
+
+  results.forEach(r2 => {
+    if(r2 === primaryTube) return; // skip self
+    const s = calcScores(r2);
+    const sc = s ? scoreColor(Math.round(s.combined),'combined') : 'var(--text-2)';
+    const combined = s ? Math.round(s.combined) : '—';
+
+    const card=document.createElement('div');
+    card.style.cssText='border:1.5px solid var(--border);border-radius:8px;padding:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:border-color .15s;';
+    card.addEventListener('mouseenter',()=>card.style.borderColor='var(--blue)');
+    card.addEventListener('mouseleave',()=>card.style.borderColor='var(--border)');
+
+    const thumb=document.createElement('canvas');
+    const scale=Math.min(1, 90/r2.w, 120/r2.h);
+    thumb.width=Math.round(r2.w*scale);
+    thumb.height=Math.round(r2.h*scale);
+    thumb.style.cssText='display:block;border-radius:4px;';
+    thumb.getContext('2d').drawImage(r2.crop,0,0,thumb.width,thumb.height);
+    card.appendChild(thumb);
+
+    const lbl=document.createElement('div');
+    lbl.style.cssText='font-size:10px;font-weight:700;color:var(--text);text-align:center;line-height:1.2;';
+    lbl.textContent=r2.label;
+    card.appendChild(lbl);
+
+    const score=document.createElement('div');
+    score.style.cssText=`font-size:12px;font-weight:700;font-family:'DM Mono',monospace;color:${sc};`;
+    score.textContent=combined;
+    card.appendChild(score);
+
+    card.addEventListener('click',()=>{
+      modal.remove();
+      showDetail(primaryTube, r2);
+    });
+    grid.appendChild(card);
+  });
+
+  box.appendChild(grid);
+  modal.appendChild(box);
+  // Close on backdrop click
+  modal.addEventListener('click', e=>{ if(e.target===modal) modal.remove(); });
+  document.body.appendChild(modal);
+}
+</script>
+</body>
+</html>
